@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Los atacantes piensan en grafos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  /* paleta «soot and lime» y tipos repartidos por tasteskill (software, radio sharp) */
+  --bg:#0f0f0f; --surface:#1a1a1a; --ink:#ffffff; --muted:#8f8f8f;
+  --accent:#dafa9c; --accent-ink:#0f0f0f;
+  --raised:color-mix(in oklab,var(--ink) 8%,var(--surface));
+  --line:color-mix(in oklab,var(--ink) 13%,transparent); --line-strong:color-mix(in oklab,var(--ink) 26%,transparent);
+  --bad:#ff6b5e; --ok:var(--accent); --green:var(--accent); --red:var(--bad);
+  --font-display:"Host Grotesk",system-ui,sans-serif; --font-text:"Host Grotesk",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace; --mono:var(--font-mono);
+  --display-weight:500; --display-tracking:-0.035em;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px; --s-8:64px; --s-9:96px;
+  --t-label:13px; --t-small:14px; --t-body:16px; --t-lead:20px; --t-h3:28px;
+  --t-h2:clamp(30px,1.72vw + 23.3px,48px); --t-h1:clamp(38px,3.24vw + 25.4px,72px); --t-stat:clamp(28px,.952vw + 24.29px,38px);
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-btn:4px;
+  --btn-h:44px; --nav:72px; --gut:80px;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-enter:cubic-bezier(.22,1,.36,1);
+}
+@media (max-width:1023px){:root{--gut:48px}}
+@media (max-width:639px){:root{--gut:24px;--nav:56px}}
+*{box-sizing:border-box}
+body{margin:0;--gut:24px;font:400 var(--t-body)/1.5 var(--font-text);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;color:inherit}input,textarea{font:inherit;color:inherit}
+b,strong{font-weight:500}
+.hidden{display:none!important}
+input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--ink);caret-color:var(--ink)}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:var(--s-6);padding:0 var(--gut);min-height:var(--nav);flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font:var(--display-weight) 20px/1 var(--font-display);letter-spacing:-.02em;margin:0}
+header h1 span{font:400 var(--t-label)/1 var(--font-mono);letter-spacing:0;color:var(--muted);margin-right:var(--s-3)}
+.spacer{flex:1}
+.pill{font-size:var(--t-body);white-space:nowrap}
+.pill b{font-weight:500}
+.pill.big{font:500 var(--t-h3)/1 var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.pill.low{color:var(--bad)}
+a.pill{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px;transition:text-decoration-color 150ms var(--ease)}
+a.pill:hover{text-decoration-color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:var(--btn-h);padding:0 var(--s-5);border-radius:var(--r-btn);border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);font-weight:500;font-size:var(--t-body);white-space:nowrap;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),transform 150ms var(--ease)}
+.btn.red,.btn.green{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{background:color-mix(in oklab,var(--bg) 90%,var(--ink));border-color:color-mix(in oklab,var(--ink) 40%,transparent);transform:translateY(-1px)}
+  .btn.red:hover,.btn.green:hover{background:color-mix(in oklab,var(--accent) 86%,var(--ink));border-color:transparent}
+}
+.btn:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn.ghost,.btn.amber{background:var(--bg)}
+.btn.sm{height:32px;padding:0 var(--s-2);font-size:var(--t-small)}
+/* la fase activa: píldora de tinta, como una pestaña */
+.btn.on,.btn.on:hover{background:var(--ink);border-color:var(--ink);color:var(--bg);transform:none}
+main{padding:var(--s-5) var(--gut);display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--s-5)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s-5)}
+.ttl{font-size:var(--t-label);font-weight:500;color:var(--muted);margin:0 0 var(--s-4)}
+.controls{display:flex;gap:var(--s-2);flex-wrap:wrap;align-items:center}
+.controls .btn{padding:0 var(--s-4)}
+.sep{width:1px;height:24px;background:var(--line-strong);margin:0 var(--s-2)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s-5);margin:var(--s-5) 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s-5)}
+.kpi .k{font-size:var(--t-label);color:var(--muted)}
+.kpi .v{font:var(--display-weight) var(--t-stat)/1.1 var(--font-display);letter-spacing:var(--display-tracking);margin-top:var(--s-2);font-variant-numeric:tabular-nums}
+.kpi .v small{font:400 var(--t-small)/1 var(--font-text);letter-spacing:0;color:var(--muted);margin-left:var(--s-2)}
+table{border-collapse:collapse;width:100%;font-size:var(--t-small)}
+th,td{padding:var(--s-2) 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:var(--t-label);font-weight:500;color:var(--muted)}
+td.c,th.c{text-align:center;padding-left:3px;padding-right:3px}
+td b{font-size:var(--t-body)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3d3d3d;margin-right:var(--s-2)}.dot.on{background:var(--accent)}
+.cell{display:inline-block;width:20px;height:20px;line-height:18px;border-radius:2px;font-family:var(--font-mono);font-size:12px;text-align:center;border:1px solid var(--line);color:transparent;font-style:normal}
+.cell.ok{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cell.hint{border-color:var(--ink);color:var(--ink)}
+.cell.ok.hint{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.u{font-family:var(--font-mono);font-size:var(--t-label);color:var(--muted)}
+.score{font-family:var(--font-mono);font-weight:500;font-size:var(--t-body);font-variant-numeric:tabular-nums}
+.u.best,.best{color:var(--accent)}
+.key{margin-top:var(--s-4);font-size:var(--t-label);color:var(--muted);display:flex;gap:var(--s-5);align-items:center;flex-wrap:wrap}
+.key span{display:inline-flex;align-items:center;gap:var(--s-2)}
+.menu{position:relative;display:inline-block}
+.menu .dd{position:absolute;right:0;top:36px;background:var(--bg);border:1px solid var(--line-strong);border-radius:var(--r-md);padding:var(--s-1);z-index:4;display:flex;flex-direction:column;gap:2px;min-width:200px}
+.menu .dd button{border:0;background:none;text-align:left;height:36px;padding:0 var(--s-3);border-radius:var(--r-sm);font-size:var(--t-small);transition:background-color 150ms var(--ease)}
+.menu .dd button:hover{background:var(--raised)}
+.menu .dd button.danger{color:var(--bad)}
+.menu .dd.l{position:fixed;right:auto;min-width:280px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.menu .dd .ddh{padding:var(--s-2) var(--s-3);font-size:var(--t-small);color:var(--muted)}
+button.cell{padding:0;cursor:pointer;background:transparent;color:transparent}
+button.cell:hover{border-color:var(--ink)}
+.cell.free{background:none;border:1px dashed var(--accent);color:var(--accent)}
+.feed{max-height:calc(100vh - 176px);overflow:auto;font-size:var(--t-small)}
+.ev{padding:var(--s-3) 0;border-bottom:1px solid var(--line);display:flex;gap:var(--s-3)}
+.ev .t{color:var(--muted);font-family:var(--font-mono);font-size:var(--t-label);font-variant-numeric:tabular-nums;padding-top:1px}
+.ev.bad{color:var(--bad)}.ev.sys{color:var(--muted)}
+.login{max-width:440px;margin:14vh auto;padding:0 var(--s-5)}
+.login h2{font:var(--display-weight) var(--t-h2)/1.05 var(--font-display);letter-spacing:var(--display-tracking);margin:0 0 var(--s-6);text-wrap:balance}
+.login label{display:block;font-size:var(--t-small);font-weight:500;margin-bottom:var(--s-2)}
+.login input{width:100%;height:48px;padding:0 var(--s-3);border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--bg);margin:0 0 var(--s-4)}
+.login .btn{width:100%}
+.err{color:var(--bad);font-size:var(--t-small);min-height:21px;margin-top:var(--s-2)}
+.form{display:grid;grid-template-columns:128px 1fr auto;gap:var(--s-3);align-items:center}
+.form label{font-size:var(--t-small);font-weight:500}
+.form input,.form textarea{padding:var(--s-2) var(--s-3);border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--bg);width:100%}
+.form input{height:44px}
+input::placeholder,textarea::placeholder{color:var(--muted)}
+textarea{min-height:72px;resize:vertical}
+.toast{position:fixed;bottom:var(--s-4);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s-2) var(--s-4);border-radius:var(--r-btn);font-weight:500;z-index:50}
+/* tarjetas de credenciales */
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-2);margin-top:var(--s-4)}
+.cred{border:1px dashed var(--line-strong);border-radius:var(--r-md);padding:var(--s-4);page-break-inside:avoid}
+.cred .h{font-size:var(--t-label);color:var(--muted)}
+.cred .k{font-size:var(--t-label);color:var(--muted);margin-top:var(--s-2)}.cred .v{font-family:var(--font-mono);font-size:18px;font-weight:500}
+@media print{
+  body{background:#fff;color:#000}
+  body *{visibility:hidden}#printArea,#printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0;width:100%;background:#fff;border:0;color:#000}#printArea .noprint{display:none}
+  .cred{border-color:#888}.cred .h,.cred .k{color:#444}
+}
+@media (max-width:1100px){main{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}#cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login hidden">
+  <h2>Panel del profesor de la Operación Cervantes</h2>
+  <form id="loginForm"><label for="pw">Contraseña de administración</label><input id="pw" type="password" autofocus><button class="btn red">Abrir el panel</button><div class="err" id="lErr"></div></form>
+</section>
+
+<div id="app" class="hidden">
+<header>
+  <h1><span>admin</span>Los atacantes piensan en grafos</h1>
+  <div class="pill" id="hPhase"></div>
+  <div class="pill big" id="hClock">--:--</div>
+  <div class="spacer"></div>
+  <a class="pill" href="/ranking" target="_blank" rel="noopener">Abrir clasificación</a>
+  <a class="pill" href="/" target="_blank" rel="noopener">Vista de alumno</a>
+</header>
+<main>
+ <div>
+  <div class="card">
+    <div class="ttl">Control de la partida</div>
+    <div class="controls">
+      <button class="btn ghost" data-phase="0">Espera</button>
+      <button class="btn ghost" data-phase="1">1 · Saltos</button>
+      <button class="btn ghost" data-phase="2">2 · Sigilo</button>
+      <button class="btn ghost" data-phase="3">3 · Defensa</button>
+      <button class="btn ghost" data-phase="4">Terminar</button>
+      <div class="sep"></div>
+      <button class="btn amber" id="pauseBtn">Pausar partida</button>
+      <div class="sep"></div>
+      <button class="btn ghost" id="resetBtn">Reiniciar partida</button>
+    </div>
+    <div class="err" id="cErr"></div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="k">Parejas conectadas</div><div class="v" id="kOnline">0</div></div>
+    <div class="kpi"><div class="k">Retos resueltos</div><div class="v" id="kSolved">0</div></div>
+    <div class="kpi"><div class="k">Puntuación media</div><div class="v" id="kAvg">0</div></div>
+    <div class="kpi"><div class="k">Ruta óptima encontrada</div><div class="v" id="kBest">0</div></div>
+  </div>
+
+  <div class="card" style="overflow:auto">
+    <div class="ttl">Estado de cada pareja</div>
+    <table id="teams"></table>
+    <div class="key"><span><i class="cell ok">✓</i>resuelto</span><span><i class="cell ok hint">p</i>resuelto con pista</span><span><i class="cell hint">p</i>pista pedida, sin resolver</span><span><i class="cell free">✓</i>abierto sin puntos</span><span>Pulsa una casilla para darla por resuelta o reiniciarla</span><span><b class="best" style="font-weight:400">en lima</b>ruta óptima</span></div>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="printArea">
+    <div class="ttl">Preregistro de parejas</div>
+    <div class="noprint">
+      <div class="form">
+        <label for="nCount">Cuántas</label><input id="nCount" type="number" min="1" max="60" value="12"><span></span>
+        <label for="nPrefix">Prefijo</label><input id="nPrefix" value="pareja"><span></span>
+        <label for="nNames">O nombres, uno por línea</label><textarea id="nNames" placeholder="Opcional. Si lo dejas vacío, cada pareja elige su nombre al entrar."></textarea><button class="btn red" id="createBtn">Crear parejas</button>
+      </div>
+      <div class="err" id="tErr"></div>
+      <div style="margin-top:12px;font-size:13px;color:var(--muted)">Las contraseñas solo se muestran ahora. Si alguna se pierde, usa «Nueva contraseña» en el menú de la pareja.</div>
+    </div>
+    <div id="credBox" class="hidden">
+      <div class="controls noprint" style="margin-top:12px"><button class="btn" onclick="window.print()">Imprimir tarjetas</button><button class="btn" id="hideCreds">Ocultar tarjetas</button></div>
+      <div id="cards"></div>
+    </div>
+  </div>
+ </div>
+
+ <div class="card">
+   <div class="ttl">Actividad en directo</div>
+   <div class="feed" id="feed"></div>
+ </div>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const TK='grafos-admin';
+let token=null;try{token=localStorage.getItem(TK);}catch(e){}
+let D=null, offset=0, openMenu=null, poll=null;
+
+async function api(path,data,method){
+  const r=await fetch('/api/'+path,{method:method||(data?'POST':'GET'),headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:data?JSON.stringify(data):undefined});
+  let j={};try{j=await r.json();}catch(e){}
+  if(r.status===401&&path!=='admin/login'){token=null;try{localStorage.removeItem(TK);}catch(e){}show(false);throw new Error('Sesión caducada');}
+  if(!r.ok) throw new Error(j.error||'Error');
+  return j;
+}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200);}
+function show(app){$('loginView').classList.toggle('hidden',app);$('app').classList.toggle('hidden',!app);if(app){load();if(poll)clearInterval(poll);poll=setInterval(load,3000);}}
+
+// confirmación en dos pulsaciones (sin diálogos del navegador)
+function confirmTwice(btn,label,fn){
+  if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=btn.dataset.orig;fn();return;}
+  btn.dataset.orig=btn.textContent;btn.dataset.armed=1;btn.textContent=label;
+  setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=btn.dataset.orig;}},3000);
+}
+
+async function load(){
+  try{D=await api('admin/overview');offset=Date.now()-D.serverNow;render();}catch(e){}
+}
+function ago(ts){if(!ts)return '—';const s=Math.round((Date.now()-offset-ts)/1000);if(s<60)return 'hace '+s+' s';if(s<3600)return 'hace '+Math.round(s/60)+' min';return 'hace '+Math.round(s/3600)+' h';}
+function hhmm(ts){const d=new Date(ts);return d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+
+function render(){
+  const g=D.game;
+  $('hPhase').innerHTML='<b>'+g.phaseName+'</b>'+(g.paused?' · en pausa':'');
+  document.querySelectorAll('[data-phase]').forEach(b=>b.classList.toggle('on',+b.dataset.phase===g.phase));
+  $('pauseBtn').textContent=g.paused?'Reanudar partida':'Pausar partida';
+  $('pauseBtn').className='btn'+(g.paused?' red':'');
+  $('pauseBtn').disabled=!(g.phase>=1&&g.phase<=3);
+  const T=D.teams;
+  $('kOnline').innerHTML=T.filter(t=>t.online).length+'<small>de '+T.length+'</small>';
+  $('kSolved').textContent=T.reduce((a,t)=>a+Object.keys(t.solved).length,0);
+  $('kAvg').textContent=T.length?Math.round(T.reduce((a,t)=>a+t.score,0)/T.length):0;
+  $('kBest').innerHTML=g.phase>=2?T.filter(t=>t.r2===D.pts.r2best).length+'<small>parejas, fase 2</small>':T.filter(t=>t.plan).length+'<small>parejas, fase 1</small>';
+  // tabla
+  const chs=D.challenges;
+  let h=`<tr><th>#</th><th>Pareja</th><th class="c">Puntos</th>${chs.map(c=>`<th class="c" title="${esc(c.t)}">${c.id}</th>`).join('')}<th class="c" title="Encuentra el camino más corto">DIJ</th><th class="c">Ruta 1</th><th class="c">Ruta 2</th><th class="c">Defensa</th><th>Visto</th><th></th></tr>`;
+  T.forEach((t,i)=>{
+    h+=`<tr><td>${i+1}</td><td><span class="dot ${t.online?'on':''}"></span><b>${esc(t.name)}</b> <span class="u">${esc(t.username)}</span></td><td class="c score">${t.score}</td>`;
+    for(const c of chs){
+      const ok=!!t.solved[c.id], fr=!!t.granted[c.id], hi=!!t.hints[c.id], nf=t.fails[c.id]||0, key=t.id+':'+c.id;
+      const cls='cell'+(fr?' free':ok?' ok':'')+(hi&&!fr?' hint':'');
+      const tip=esc(c.t)+(fr?' · abierto sin puntos':'')+(hi?' · pista usada':'')+(nf?` · ${nf} ${nf===1?'fallo':'fallos'}`:'');
+      h+=`<td class="c"><div class="menu"><button class="${cls}" data-menu="${key}" title="${tip}" aria-label="${c.id}: ${tip}">${hi&&!fr?'p':(ok?'✓':'')}</button>${openMenu===key?cellMenu(t,c):''}</div></td>`;
+    }
+    {const key=t.id+':DIJ', ok=!!t.dij, nt=t.dijTries||0, tip='Encuentra el camino más corto'+(ok?' · resuelto':nt?` · ${nt} de 3 intentos gastados`:'');
+     h+=`<td class="c"><div class="menu"><button class="cell${ok?' ok':nt>=3?' hint':''}" data-menu="${key}" title="${tip}" aria-label="DIJ: ${tip}">${ok?'✓':nt>=3?'✗':''}</button>${openMenu===key?cellMenu(t,{id:'DIJ',t:'Encuentra el camino más corto',dij:1}):''}</div></td>`;}
+    h+=`<td class="c">${t.plan?'<span class="u best" title="Ha identificado la ruta más corta">plan</span> ':''}${t.r1hops!==null?`<span class="u">${t.r1hops} saltos</span>`:(t.plan?'':'—')}</td><td class="c">${t.r2cost!==null?`<span class="u ${t.r2===D.pts.r2best?'best':''}">ruido ${t.r2cost}</span>`:'—'}</td><td class="c">${t.def?'<span class="u best">sí</span>':'—'}</td>
+      <td class="u">${ago(t.lastSeen)}</td>
+      <td><div class="menu"><button class="btn ghost sm" data-menu="t${t.id}">⋯</button>${openMenu==='t'+t.id?`<div class="dd">
+        <button data-act="name" data-id="${t.id}">Renombrar</button>
+        <button data-act="password" data-id="${t.id}">Nueva contraseña</button>
+        <button data-act="reset" data-id="${t.id}" class="danger">Borrar su progreso</button>
+        <button data-act="delete" data-id="${t.id}" class="danger">Eliminar pareja</button></div>`:''}</div></td></tr>`;
+  });
+  if(!T.length) h+=`<tr><td colspan="${chs.length+9}" style="color:var(--muted)">Todavía no hay parejas. Créalas en «Preregistro de parejas».</td></tr>`;
+  $('teams').innerHTML=h;
+  // el menú de una casilla va en posición fija para que no lo recorte el scroll de la tabla
+  const dd=document.querySelector('#teams .dd.l');
+  if(dd){const r=dd.previousElementSibling.getBoundingClientRect(),hh=dd.offsetHeight;
+    dd.style.left=Math.min(r.left,innerWidth-dd.offsetWidth-8)+'px';
+    dd.style.top=(r.bottom+6+hh>innerHeight?r.top-6-hh:r.bottom+6)+'px';}
+  // feed
+  $('feed').innerHTML=D.events.map(ev=>{const [txt,cls]=describe(ev);return `<div class="ev ${cls}"><span class="t">${hhmm(ev.ts)}</span><span>${txt}</span></div>`;}).join('')||'<div style="color:var(--muted)">Sin actividad todavía</div>';
+  tick();
+}
+// menú de una casilla de reto: dar por resuelto, abrir sin puntos o reiniciar
+function cellMenu(t,c){
+  const isD=!!c.dij, ok=isD?!!t.dij:!!t.solved[c.id], fr=!isD&&!!t.granted[c.id], hi=!isD&&!!t.hints[c.id];
+  const pend=isD?(t.dijTries||0)>0:(hi||(t.fails[c.id]||0)>0);
+  const pts=isD?D.pts.dij:(D.pts.reto[c.d]-(hi?D.pts.hint:0));
+  const b=(act,txt,cls)=>`<button data-cact="${act}" data-id="${t.id}" data-ch="${c.id}"${cls?` class="${cls}"`:''}>${txt}</button>`;
+  let o=`<div class="ddh">${esc(c.id)} «${esc(c.t)}» · ${esc(t.name)}</div>`;
+  if(!ok||fr) o+=b('grant',`Dar por resuelto (+${pts})`);
+  if(!ok&&!isD&&!c.x) o+=b('free','Abrir la flecha sin puntos');
+  if(ok) o+=b('reset',isD?'Reiniciar: quitar los puntos y devolver los intentos':'Reiniciar para que lo repitan','danger');
+  else if(pend) o+=b('reset',isD?'Devolver los 3 intentos':'Quitar pista, fallos y espera');
+  return `<div class="dd l">${o}</div>`;
+}
+function describe(e){
+  const n='<b>'+esc(e.name||'?')+'</b>', d=esc(e.detail||'');
+  const chName=id=>{const c=D.challenges.find(x=>x.id===id);return c?id+' «'+esc(c.t)+'»':esc(id);};
+  switch(e.kind){
+    case 'login':return [n+' ha entrado',''];
+    case 'login_fail':return [n+': contraseña incorrecta','bad'];
+    case 'name':return ['Una pareja se llama ahora '+n,''];
+    case 'solve':return [n+' resuelve '+chName(e.detail),'good'];
+    case 'wrong':{const [id,...r]=String(e.detail).split(': ');return [n+' falla '+esc(id)+' <span class="u">('+esc(r.join(': '))+')</span>','bad'];}
+    case 'hint':return [n+' pide pista en '+chName(e.detail),''];
+    case 'adm_grant':return ['Admin: '+n+' recibe '+(e.detail==='DIJ'?'«Encuentra el camino más corto»':chName(e.detail))+' como resuelto','sys'];
+    case 'adm_free':return ['Admin: '+n+' tiene abierta '+chName(e.detail)+' sin puntos','sys'];
+    case 'adm_reset':return ['Admin: '+n+' puede repetir '+(e.detail==='DIJ'?'«Encuentra el camino más corto»':chName(e.detail)),'sys'];
+    case 'plan_ok':return [n+' identifica la ruta más corta ('+d+')','good'];
+    case 'plan_fail':return [n+' propone una ruta que no es la más corta ('+d+')','bad'];
+    case 'dij_ok':return [n+' resuelve «Encuentra el camino más corto»','good'];
+    case 'dij_fail':return [n+' falla «Encuentra el camino más corto» <span class="u">('+d+')</span>','bad'];
+    case 'route1':return [n+' declara ruta (fase 1): '+d,'good'];
+    case 'route2':return [n+' declara ruta (fase 2): '+d,'good'];
+    case 'defense_ok':return [n+' protege la empresa','good'];
+    case 'defense_fail':return [n+' prueba una defensa que deja algún camino','bad'];
+    case 'phase':return ['Cambio a «'+d+'»','sys'];
+    case 'pause':return ['Partida en pausa','sys'];
+    case 'resume':return ['Partida reanudada','sys'];
+    case 'reset':return ['Partida reiniciada','sys'];
+    default:return [n+' '+esc(e.kind)+' '+d,''];
+  }
+}
+function tick(){
+  if(!D)return;const g=D.game;
+  if(!g.durationMs){$('hClock').textContent='--:--';$('hClock').classList.remove('low');return;}
+  const el=g.paused?g.elapsedMs:g.elapsedMs+(Date.now()-offset-g.serverNow);
+  const left=(g.durationMs-el)/1000, a=Math.abs(left);
+  $('hClock').textContent=(left<0?'+':'')+String(Math.floor(a/60)).padStart(2,'0')+':'+String(Math.floor(a%60)).padStart(2,'0');
+  $('hClock').classList.toggle('low',left<=120);
+}
+setInterval(tick,500);
+
+// ----- eventos
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('lErr').textContent='';
+  try{const r=await api('admin/login',{password:$('pw').value});token=r.token;try{localStorage.setItem(TK,token);}catch(e){}show(true);}catch(err){$('lErr').textContent=err.message;}});
+document.querySelectorAll('[data-phase]').forEach(b=>b.addEventListener('click',async()=>{
+  const ph=+b.dataset.phase; if(D&&D.game.phase===ph)return;
+  const go=async()=>{try{await api('admin/game',{action:'phase',phase:ph});toast('Fase cambiada');load();}catch(e){$('cErr').textContent=e.message;}};
+  if(ph===4||ph===0||(D&&ph<D.game.phase)) confirmTwice(b,'¿Seguro? Pulsa otra vez',go); else go();
+}));
+$('pauseBtn').addEventListener('click',async()=>{try{await api('admin/game',{action:D.game.paused?'resume':'pause'});load();}catch(e){$('cErr').textContent=e.message;}});
+$('resetBtn').addEventListener('click',e=>confirmTwice(e.target,'Borra todo el progreso. Pulsa otra vez',async()=>{try{await api('admin/game',{action:'reset'});toast('Partida reiniciada');load();}catch(err){$('cErr').textContent=err.message;}}));
+$('teams').addEventListener('click',async e=>{
+  const m=e.target.closest('[data-menu]');if(m){openMenu=openMenu===m.dataset.menu?null:m.dataset.menu;render();return;}
+  const ca=e.target.closest('[data-cact]');
+  if(ca){const run=async()=>{try{const r=await api('admin/team/'+ca.dataset.id+'/challenge',{ch:ca.dataset.ch,action:ca.dataset.cact});openMenu=null;toast({grant:'Reto dado por resuelto',free:'Flecha abierta sin puntos',reset:'Reto reiniciado'}[ca.dataset.cact]+' · '+r.score+' puntos');load();}catch(err){toast(err.message);}};
+    if(ca.dataset.cact==='reset'&&ca.classList.contains('danger')) confirmTwice(ca,'¿Seguro? Pulsa otra vez',run); else run(); return;}
+  const a=e.target.closest('[data-act]');if(!a)return;const id=+a.dataset.id,act=a.dataset.act;
+  if(act==='name'){const t=D.teams.find(x=>x.id===id);a.outerHTML=`<form data-rename="${id}" style="display:flex;gap:4px;padding:2px"><input value="${esc(t.name)}" style="flex:1;height:32px;padding:0 8px;border:1px solid var(--line-strong);border-radius:4px;background:var(--bg)"><button class="btn sm">OK</button></form>`;
+    if(poll){clearInterval(poll);poll=null;} const f=document.querySelector(`[data-rename="${id}"]`);f.querySelector('input').focus();
+    f.addEventListener('submit',async ev=>{ev.preventDefault();try{await api('admin/team/'+id+'/name',{name:f.querySelector('input').value});toast('Nombre cambiado');}catch(err){toast(err.message);}openMenu=null;show(true);});return;}
+  if(act==='password'){try{const r=await api('admin/team/'+id+'/password',{});openMenu=null;showCreds([{username:r.username,password:r.password,name:D.teams.find(x=>x.id===id).name}]);toast('Contraseña regenerada');load();}catch(err){toast(err.message);}return;}
+  if(act==='reset'||act==='delete'){
+    confirmTwice(a,act==='reset'?'¿Seguro? Pulsa otra vez':'¿Eliminar? Pulsa otra vez',async()=>{
+      try{if(act==='reset')await api('admin/team/'+id+'/reset',{});else await api('admin/team/'+id,null,'DELETE');openMenu=null;toast(act==='reset'?'Progreso borrado':'Pareja eliminada');load();}catch(err){toast(err.message);}
+    });
+  }
+});
+document.addEventListener('click',e=>{if(openMenu!==null&&!e.target.closest('.menu')){openMenu=null;if(D)render();}});
+$('createBtn').addEventListener('click',async()=>{
+  $('tErr').textContent='';const names=$('nNames').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  try{const r=await api('admin/teams',{count:+$('nCount').value,prefix:$('nPrefix').value,names});showCreds(r.created);$('nNames').value='';toast(r.created.length+' parejas creadas');load();}catch(e){$('tErr').textContent=e.message;}
+});
+function showCreds(list){
+  $('cards').innerHTML=list.map(c=>`<div class="cred"><div class="h">Operación Cervantes · ${esc(c.name)}</div><div class="k">Web</div><div class="v" style="font-size:13px">${esc(location.origin)}</div><div class="k">Usuario</div><div class="v">${esc(c.username)}</div><div class="k">Contraseña</div><div class="v">${esc(c.password)}</div></div>`).join('');
+  $('credBox').classList.remove('hidden');$('credBox').scrollIntoView({behavior:'smooth'});
+}
+$('hideCreds').addEventListener('click',()=>{$('credBox').classList.add('hidden');$('cards').innerHTML='';});
+show(!!token);
+</script>
+</body>
+</html>

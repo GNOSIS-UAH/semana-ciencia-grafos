@@ -1,0 +1,19 @@
+# Dependencias y estado local de Wrangler
+node_modules/
+.wrangler/
+# Secretos
+.dev.vars
+*.env
+# Datos personales y del taller (no se publican)
+cuentas-parejas.*
+Diplomas/
+Fotos y evidencias/
+# Copias de seguridad y herramientas locales
+backup-*
+*.tar.gz
+.playwright-mcp/
+.DS_Store
+# Notas internas de trabajo
+CLAUDE.md
+PROMPT_PRESENTACION.md
+revision-retos.md

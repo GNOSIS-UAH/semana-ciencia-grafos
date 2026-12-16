@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clasificación · Los atacantes piensan en grafos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  /* paleta «soot and lime» y tipos repartidos por tasteskill (software, radio sharp) */
+  --bg:#0f0f0f; --surface:#1a1a1a; --ink:#ffffff; --muted:#8f8f8f;
+  --accent:#dafa9c; --accent-ink:#0f0f0f;
+  --raised:color-mix(in oklab,var(--ink) 8%,var(--surface));
+  --line:color-mix(in oklab,var(--ink) 13%,transparent); --line-strong:color-mix(in oklab,var(--ink) 26%,transparent);
+  --bad:#ff6b5e; --ok:var(--accent); --green:var(--accent); --red:var(--bad);
+  --font-display:"Host Grotesk",system-ui,sans-serif; --font-text:"Host Grotesk",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace; --mono:var(--font-mono);
+  --display-weight:500; --display-tracking:-0.035em;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px; --s-8:64px; --s-9:96px;
+  --t-label:13px; --t-small:14px; --t-body:16px; --t-lead:20px; --t-h3:28px;
+  --t-h2:clamp(30px,1.72vw + 23.3px,48px); --t-h1:clamp(38px,3.24vw + 25.4px,72px); --t-stat:clamp(28px,.952vw + 24.29px,38px);
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-btn:4px;
+  --btn-h:44px; --nav:72px; --gut:80px;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-enter:cubic-bezier(.22,1,.36,1);
+}
+@media (max-width:1023px){:root{--gut:48px}}
+@media (max-width:639px){:root{--gut:24px;--nav:56px}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:400 var(--t-body)/1.5 var(--font-text);background:var(--bg);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+.hidden{display:none!important}
+.top{display:flex;align-items:flex-end;gap:var(--s-5);padding:var(--s-7) var(--gut) var(--s-6);border-bottom:1px solid var(--line)}
+.top h1{font:var(--display-weight) var(--t-h2)/1.05 var(--font-display);letter-spacing:var(--display-tracking);margin:0}
+.top .sub{color:var(--muted);font-size:var(--t-body);margin-top:var(--s-3)}
+.spacer{flex:1}
+.phase{font-size:var(--t-lead);text-align:right}
+.clock{font:500 var(--t-h1)/1 var(--font-mono);font-variant-numeric:tabular-nums;text-align:right;letter-spacing:-.04em;margin-top:var(--s-2)}
+.clock.low{color:var(--bad)}
+.legend{color:var(--muted);font-size:var(--t-small);padding:var(--s-4) var(--gut) 0;display:flex;gap:var(--s-5);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:var(--s-2)}
+.legend i{width:12px;height:12px;border-radius:2px;background:var(--ink)}
+.legend code{font-family:var(--font-mono);color:var(--ink)}
+.list{padding:var(--s-4) var(--gut) var(--s-6);display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:56px minmax(0,1.3fr) minmax(0,1fr) 168px 128px;align-items:center;gap:var(--s-5);height:72px;border-bottom:1px solid var(--line)}
+.pos{font-family:var(--font-mono);font-size:var(--t-lead);color:var(--muted);font-variant-numeric:tabular-nums}
+.name{font:var(--display-weight) var(--t-h3)/1.2 var(--font-display);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name .on{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:var(--s-3);vertical-align:middle}
+.name .off{background:#3d3d3d}
+.dots{display:flex;gap:var(--s-1)}
+.dots i{width:16px;height:16px;border-radius:2px;border:1px solid var(--line-strong)}
+.dots i.ok{background:var(--ink);border-color:var(--ink)}
+.badges{display:flex;gap:var(--s-2);justify-content:flex-end;font-family:var(--font-mono);font-size:var(--t-label)}
+.badges span{padding:var(--s-1) var(--s-2);border-radius:var(--r-sm);border:1px solid var(--ink)}
+.badges .no{border-color:var(--line);color:#5e5e5e}
+.score{font:var(--display-weight) var(--t-stat)/1 var(--font-display);letter-spacing:var(--display-tracking);text-align:right;font-variant-numeric:tabular-nums}
+/* solo la pareja que va en cabeza lleva el acento */
+.row.top1 .pos,.row.top1 .score{color:var(--accent)}
+.row.top1 .dots i.ok{background:var(--accent);border-color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.flash{animation:fl 1.2s var(--ease)}}
+@keyframes fl{0%{background-color:color-mix(in oklab,var(--ink) 14%,transparent)}100%{background-color:transparent}}
+.more{color:var(--muted);padding-top:var(--s-4)}
+.wait{padding:var(--s-8) var(--gut)}
+.wait h2{font:var(--display-weight) var(--t-h1)/1.02 var(--font-display);letter-spacing:-.04em;margin:0 0 var(--s-5);max-width:14em;text-wrap:balance}
+.wait .n{font-size:var(--t-lead)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:var(--s-7)}
+.chip{display:inline-flex;align-items:center;gap:var(--s-3);border:1px solid var(--line);padding:var(--s-3) var(--s-4);border-radius:var(--r-sm);font-size:var(--t-lead);color:var(--muted)}
+.chip::before{content:'';width:8px;height:8px;border-radius:50%;background:#3d3d3d}
+.chip.on{color:var(--ink);border-color:var(--line-strong)}
+.chip.on::before{background:var(--accent)}
+.recap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-6);padding:var(--s-6) 0 0;border-top:1px solid var(--line);margin-top:var(--s-4)}
+.recap .k{font-family:var(--font-mono);font-size:var(--t-label);color:var(--muted)}
+.recap h3{font:var(--display-weight) var(--t-h3)/1.15 var(--font-display);letter-spacing:-.02em;margin:var(--s-2) 0}
+.recap p{margin:0;color:var(--muted);font-size:var(--t-body)}
+.recap .cut h3{color:var(--bad)}
+.lam{padding:var(--s-6) 0 0;font:var(--display-weight) var(--t-h3)/1.25 var(--font-display);letter-spacing:-.02em;max-width:36em;text-wrap:balance}
+.lam small{display:block;font:400 var(--t-small)/1.5 var(--font-text);color:var(--muted);margin-top:var(--s-2);letter-spacing:0}
+.banner{position:fixed;inset:0;background:rgba(15,15,15,.92);display:flex;align-items:center;justify-content:center;font:var(--display-weight) var(--t-h1)/1 var(--font-display);letter-spacing:-.04em;z-index:5}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>Los atacantes piensan en grafos</h1><div class="sub">Operación Cervantes, Semana de la Ciencia de la Universidad de Alcalá</div></div>
+  <div class="spacer"></div>
+  <div><div class="phase" id="phase"></div><div class="clock" id="clock">--:--</div></div>
+</div>
+<div class="legend" id="legend"><span><i></i>flechas explotadas</span><span><code>F1</code>ruta de la fase 1</span><span><code>F2</code>ruta de la fase 2</span><span><code>DEF</code>defensa</span></div>
+<div id="list" class="list"></div>
+<div id="paused" class="banner hidden">Partida en pausa</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let D=null,offset=0,prevScores={};
+// repaso para el cierre (fase 4): las tres ideas de grafos de la partida
+const RECAP=`<div class="recap">
+  <div><div class="k">Fase 1 · menos saltos</div><h3>Búsqueda en anchura</h3><p>Juan → Marta → Ana → Domain Admins. 3 saltos: lo primero que calcula BloodHound.</p></div>
+  <div><div class="k">Fase 2 · menos ruido</div><h3>Grafos con pesos</h3><p>6 saltos por recepción y svc_backup, ruido 8. La de 3 saltos hace ruido 12: con pesos, la ruta más corta no es la más silenciosa.</p></div>
+  <div class="cut"><div class="k">Fase 3 · defensa</div><h3>Corte mínimo</h3><p>Ana es un punto de estrangulamiento: le llegan tres flechas y sale una. Basta con cortar esa y la de svc_backup a Domain Admins.</p></div>
+</div><div class="lam">«Los defensores piensan en listas. Los atacantes piensan en grafos. Mientras sea así, ganarán los atacantes.»<small>John Lambert, Microsoft (2015)</small>`;
+async function load(){try{const r=await fetch('/api/ranking');D=await r.json();offset=Date.now()-D.game.serverNow;render();}catch(e){}}
+function render(){
+  const g=D.game;$('phase').textContent=g.phaseName;$('paused').classList.toggle('hidden',!g.paused);
+  if(g.phase===0){
+    $('legend').classList.add('hidden');
+    $('list').innerHTML=`<div class="wait"><h2>Esperando a que empiece la operación</h2>
+      <div class="n">${D.teams.filter(t=>t.online).length} de ${D.teams.length} parejas conectadas</div>
+      <div class="chips">${D.teams.map(t=>`<span class="chip ${t.online?'on':''}">${esc(t.name)}</span>`).join('')}</div></div>`;
+    return;
+  }
+  $('legend').classList.remove('hidden');
+  const T=D.teams, fin=g.phase===4, show=T.slice(0,fin?5:Math.max(6,Math.floor((innerHeight-280)/73)));
+  $('list').innerHTML=show.map((t,i)=>{
+    const changed=prevScores[t.name]!==undefined&&prevScores[t.name]!==t.score;
+    return `<div class="row ${i===0&&t.score>0?'top1':''} ${changed?'flash':''}">
+      <div class="pos">${String(i+1).padStart(2,'0')}</div>
+      <div class="name"><span class="on ${t.online?'':'off'}"></span>${esc(t.name)}</div>
+      <div class="dots">${Array.from({length:D.totalChallenges},(_,k)=>`<i class="${k<t.solved?'ok':''}"></i>`).join('')}</div>
+      <div class="badges"><span class="${t.plan||t.r1?'':'no'}">F1</span><span class="${t.r2?'':'no'}">F2</span><span class="${t.def?'':'no'}">DEF</span></div>
+      <div class="score">${t.score}</div></div>`;
+  }).join('')+(T.length>show.length?`<div class="more">y ${T.length-show.length} parejas más</div>`:'')+(fin?RECAP:'');
+  prevScores=Object.fromEntries(T.map(t=>[t.name,t.score]));
+}
+function tick(){
+  if(!D)return;const g=D.game;
+  if(!g.durationMs){$('clock').textContent=g.phase===4?'fin':'';$('clock').classList.remove('low');return;}
+  const el=g.paused?g.elapsedMs:g.elapsedMs+(Date.now()-offset-g.serverNow);const left=Math.max(0,(g.durationMs-el)/1000);
+  $('clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(Math.floor(left%60)).padStart(2,'0');
+  $('clock').classList.toggle('low',left<=120);
+}
+load();setInterval(load,3000);setInterval(tick,500);
+</script>
+</body>
+</html>

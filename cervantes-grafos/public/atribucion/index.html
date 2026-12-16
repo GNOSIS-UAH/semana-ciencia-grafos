@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Quién ha sido?</title>
+<meta name="description" content="Actividad de atribución de ciberataques: agrupar incidentes por sus pistas y decidir quién está detrás.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="atribucion.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span class="mark">?</span><span>¿Quién ha sido?</span></div>
+  <nav class="steps" id="steps" aria-label="Niveles"></nav>
+  <div class="score"><span class="muted">Puntos</span> <b id="score">0</b></div>
+</header>
+<main id="app"></main>
+<footer class="ack">
+  <p>Esta actividad es parte del proyecto de investigación <b>MESH</b> (PID2025-174033NA-I00), financiado por MICIU/AEI/10.13039/501100011033.</p>
+  <p>Esta actividad ha recibido financiación parcialmente del proyecto regional <b>RAMONES-CM</b> de la Comunidad de Madrid (Research in Advanced Monitoring and Optimization for Next-gen Post-Quantum Encryption and CyberSecurity, Ref. TEC-2024/COM-504).</p>
+  <p>Y del proyecto <b>PIUAH25/IA-058</b> (APT-GRAN) de la Universidad de Alcalá.</p>
+  <p class="ctx">Semana de la Ciencia y la Innovación de la Comunidad de Madrid · Universidad de Alcalá</p>
+</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+<script src="datos.js"></script>
+<script src="atribucion.js"></script>
+</body>
+</html>

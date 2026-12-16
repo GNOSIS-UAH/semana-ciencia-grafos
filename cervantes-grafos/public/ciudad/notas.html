@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vista del orador · La ciudad conectada</title>
+<link rel="stylesheet" href="fuentes.css">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  body{overflow:auto}
+  .orador{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--s-4);padding:var(--s-4);min-height:calc(100vh - var(--nav) - 72px)}
+  .orador .card{padding:var(--s-5);display:flex;flex-direction:column;gap:var(--s-4)}
+  .orador h2{font:500 28px/1.15 var(--font-text);letter-spacing:-.02em;margin:var(--s-1) 0 0}
+  .orador h3{font-size:var(--t-small);font-weight:500;color:var(--muted);margin:0}
+  #narr{font-size:var(--t-lead);line-height:1.45;margin:0;text-wrap:pretty}
+  #notas{font-size:var(--t-lead);line-height:1.5;margin:0;text-wrap:pretty}
+  #preg .q{font-size:var(--t-body);margin:var(--s-1) 0 var(--s-2)}
+  #preg ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s-1)}
+  #preg li{padding:6px var(--s-3);border:1px solid var(--line);border-radius:var(--r-sm);font-size:var(--t-small)}
+  #preg li.ok{border-color:var(--accent);color:var(--accent)}
+  #preg .expl{font-size:var(--t-small);color:var(--muted);margin:var(--s-2) 0 0}
+  .reloj-o{font:500 32px/1 var(--font-mono);font-variant-numeric:tabular-nums}
+  .estado-o{font-size:var(--t-small);color:var(--muted)}
+  .estado-o.off{color:var(--bad)}
+  .mandos{display:flex;gap:var(--s-2);flex-wrap:wrap;padding:0 var(--s-4) var(--s-4)}
+  #sig{font-size:var(--t-body);margin:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vista del orador</h1>
+  <span class="estado-o off" id="estado">Esperando a la demo…</span>
+  <span class="spacer"></span>
+  <span class="k">En esta escena</span><span class="reloj-o" id="crono">0:00</span>
+  <span class="k">Total</span><span class="reloj-o" id="cronoT">0:00</span>
+</header>
+<main class="orador">
+  <section class="card" aria-label="Lo que se ve ahora">
+    <div><span class="k" id="num">—</span><h2 id="titulo">—</h2></div>
+    <div><h3>En pantalla</h3><p id="narr"></p></div>
+    <div id="preg" class="hidden"><h3>Pregunta · la respuesta, solo para ti</h3><p class="q"></p><ol></ol><p class="expl"></p></div>
+  </section>
+  <section class="card" aria-label="Notas">
+    <div><h3>Notas</h3><p id="notas"></p></div>
+    <div><h3>Siguiente</h3><p id="sig"></p></div>
+  </section>
+</main>
+<nav class="mandos" aria-label="Mandos de la demo">
+  <button class="btn" data-o="anterior">← Anterior</button>
+  <button class="btn primario" data-o="pausa" id="bPausa">Pausa</button>
+  <button class="btn" data-o="avanzar">Avanzar (Intro)</button>
+  <button class="btn" data-o="siguiente">Siguiente →</button>
+  <button class="btn" data-o="repetir">Repetir</button>
+  <button class="btn" data-o="detener">Detener</button>
+</nav>
+<script>
+(function () {
+  'use strict';
+  // Recibe el estado de index.html (postMessage si la abrió la demo con la tecla N;
+  // BroadcastChannel si se abre aparte con un servidor) y le manda órdenes.
+  const $ = s => document.querySelector(s);
+  const canal = 'BroadcastChannel' in window ? new BroadcastChannel('ciudad-conectada') : null;
+  let ultimo = 0, inicio = 0, primera = 0;
+  function orden(o) {
+    const d = { tipo: 'ciudad-orden', orden: o };
+    if (window.opener && !window.opener.closed) window.opener.postMessage(d, '*');
+    else if (canal) canal.postMessage(d);
+  }
+  function pintar(e) {
+    ultimo = Date.now(); inicio = e.inicio || inicio; primera = primera || Date.now();
+    $('#estado').textContent = e.detenido ? 'Detenida' : e.pausado ? 'En pausa' : e.kiosco ? 'Reproduciendo (kiosco)' : 'Reproduciendo';
+    $('#estado').classList.remove('off');
+    $('#num').textContent = `Escena ${e.escena} de ${e.total}`;
+    $('#titulo').textContent = e.titulo;
+    $('#narr').textContent = e.narr;
+    $('#notas').textContent = e.notas || '—';
+    $('#sig').textContent = e.siguiente || 'Es la última.';
+    $('#bPausa').textContent = e.pausado ? 'Seguir' : 'Pausa';
+    const p = $('#preg');
+    p.classList.toggle('hidden', !e.pregunta);
+    if (e.pregunta) {
+      p.querySelector('.q').textContent = e.pregunta.texto;
+      const ol = p.querySelector('ol'); ol.innerHTML = '';
+      (e.pregunta.opciones || []).forEach((o, i) => {
+        const li = document.createElement('li');
+        li.textContent = `${'ABCD'[i]}. ${o}`;
+        if (i === e.pregunta.correcta) li.className = 'ok';
+        ol.appendChild(li);
+      });
+      p.querySelector('.expl').textContent = e.pregunta.explicacion || '';
+    }
+  }
+  const valido = d => d && d.tipo === 'ciudad-estado';
+  window.addEventListener('message', ev => { if (ev.source === window.opener && valido(ev.data)) pintar(ev.data); });
+  if (canal) canal.onmessage = ev => { if (valido(ev.data)) pintar(ev.data); };
+  document.querySelectorAll('[data-o]').forEach(b => b.onclick = () => orden(b.dataset.o));
+  document.addEventListener('keydown', ev => {
+    const m = { ' ': 'pausa', Enter: 'avanzar', ArrowRight: 'siguiente', ArrowLeft: 'anterior', r: 'repetir', R: 'repetir', d: 'detener', D: 'detener' }[ev.key];
+    if (m && !(ev.target.closest && ev.target.closest('button'))) { ev.preventDefault(); orden(m); }
+  });
+  const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  setInterval(() => {
+    if (inicio) $('#crono').textContent = mmss(Date.now() - inicio);
+    if (primera) $('#cronoT').textContent = mmss(Date.now() - primera);
+    if (ultimo && window.opener && window.opener.closed) { $('#estado').textContent = 'La demo se ha cerrado'; $('#estado').classList.add('off'); }
+  }, 500);
+  orden('hola');
+})();
+</script>
+</body>
+</html>

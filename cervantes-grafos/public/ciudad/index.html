@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La ciudad conectada · Henaria</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f0f0f'/%3E%3Ccircle cx='9' cy='10' r='3.5' fill='%23dafa9c'/%3E%3Ccircle cx='23' cy='10' r='3.5' fill='%23fff'/%3E%3Ccircle cx='16' cy='23' r='3.5' fill='%23fff'/%3E%3Cpath d='M9 10 23 10 16 23Z' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fuentes.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>La ciudad conectada</h1>
+  <span class="pill">Henaria · <b id="hNodos"></b> nodos · <b id="hAristas"></b> aristas</span>
+  <span class="spacer"></span>
+  <div class="seg" role="group" aria-label="Capa visible">
+    <button data-capa="red" aria-pressed="true">Red</button>
+    <button data-capa="fisica" aria-pressed="false">Física</button>
+    <button data-capa="ambas" aria-pressed="false">Las dos</button>
+  </div>
+  <button class="btn" id="bModo">Explorar</button>
+  <button class="btn" id="bJugar">Jugar</button>
+  <div class="grupo" role="group" aria-label="Zoom">
+    <button class="btn" id="zMenos" aria-label="Alejar">−</button>
+    <button class="btn" id="zEncajar">Encajar</button>
+    <button class="btn" id="zMas" aria-label="Acercar">+</button>
+  </div>
+</header>
+<main id="app">
+  <section class="card" aria-label="Mapa de la ciudad">
+    <div id="mapaWrap">
+      <svg id="mapa" class="capa-red" role="img" aria-label="Mapa de Henaria con sus dispositivos conectados">
+        <defs id="defs"></defs>
+        <g id="mundo">
+          <g id="gZonas"></g>
+          <g id="gFis"></g>
+          <g id="gRed"></g>
+          <g id="gNodos"></g>
+        </g>
+      </svg>
+      <div id="tip" class="tip hidden" role="tooltip"></div>
+      <div id="vineta" class="vineta hidden" aria-live="polite"></div>
+      <div id="juegoCapa" class="vineta hidden"></div>
+    </div>
+  </section>
+  <aside class="card" id="panel">
+    <div id="panelDemo" class="hidden" aria-live="polite">
+      <div class="dm-cab"><span class="k" id="dmNum"></span><h2 id="dmTitulo"></h2></div>
+      <div id="dmNarr" class="narr"></div>
+      <div id="dmPregunta" class="pregunta hidden"></div>
+      <div id="dmDatos"></div>
+      <p id="dmReal" class="real hidden"></p>
+    </div>
+    <div id="panelBody"></div>
+    <div id="panelJuego" aria-live="polite"></div>
+    <footer>
+      <span class="solo-demo"><kbd>Espacio</kbd> pausa · <kbd>D</kbd> detener · <kbd>Intro</kbd> avanzar · <kbd>←</kbd> <kbd>→</kbd> escena · <kbd>R</kbd> repetir · <kbd>V</kbd> velocidad · <kbd>K</kbd> kiosco · <kbd>N</kbd> notas<br></span>
+      <kbd>Rueda</kbd> zoom · <kbd>Clic</kbd> inspeccionar · <kbd>L</kbd> capa<span class="solo-explorar"> · <kbd>0</kbd> encajar · <kbd>⇧</kbd>+<kbd>Clic</kbd> parchear</span> · <kbd>Esc</kbd> soltar
+    </footer>
+  </aside>
+  <nav id="barra" aria-label="Escenas de la demostración">
+    <button class="btn primario" id="bPlay" aria-pressed="false">Empezar</button>
+    <button class="btn" id="bDetener" title="Detener la presentación (D)">Detener</button>
+    <div id="escenas" class="escenas"></div>
+    <button class="btn" id="bVel" title="Velocidad (V)">1×</button>
+    <button class="btn conmutador" id="bKiosco" aria-pressed="false" title="Bucle sin parar (K)">Kiosco</button>
+    <div id="barraJuego"></div>
+  </nav>
+</main>
+<script src="sim.js"></script>
+<script src="ciudad.js"></script>
+<script src="iconos.js"></script>
+<script src="mapa.js"></script>
+<script src="vinetas.js"></script>
+<script src="escenas.js"></script>
+<script src="demo.js"></script>
+<script src="partida.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>

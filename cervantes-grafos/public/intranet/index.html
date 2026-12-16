@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intranet · Cervantes Logística</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<!-- ======================================================== -->
+<!--  Intranet Cervantes Logística · v0.9 (BETA)               -->
+<!--  TODO (Pablo, dpto. web): QUITAR ANTES DE PRODUCCIÓN      -->
+<!--  Usuario de pruebas: svc_web                              -->
+<!--  La contraseña la comprueba el script de abajo. No tocar. -->
+<!-- ======================================================== -->
+<div class="top"><b>Cervantes Logística S.A.</b><span>Intranet de empleados</span></div>
+<main>
+  <div class="box">
+    <h1>Iniciar sesión</h1>
+    <form id="f" autocomplete="off">
+      <input id="u" placeholder="Usuario">
+      <input id="p" type="password" placeholder="Contraseña">
+      <button type="submit">Entrar</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+  <p class="pie">© 2026 Cervantes Logística S.A. · Departamento web</p>
+</main>
+<script>
+  // Validación del formulario (versión rápida, ya lo pasaremos al servidor)
+  function comprobarIntranet(usuario, clave) {
+    return usuario === "svc_web" && clave === atob("SW50cmFuZXQjMjAyNg==");
+  }
+  document.getElementById("f").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var ok = comprobarIntranet(document.getElementById("u").value.trim(), document.getElementById("p").value);
+    var m = document.getElementById("msg");
+    m.className = ok ? "ok" : "bad";
+    m.textContent = ok ? "Acceso concedido. Bienvenido, svc_web. (Equipo rojo: escribid esta contraseña en el juego como respuesta del reto.)" : "Usuario o contraseña incorrectos.";
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# robots.txt · Intranet Cervantes Logística
+# Que los buscadores no enseñen estas carpetas
+User-agent: *
+Disallow: /intranet/tmp/
+Disallow: /intranet/fotos-cena-navidad/
+Disallow: /intranet/admin-servidor-7f3a/
+Disallow: /intranet/borradores/

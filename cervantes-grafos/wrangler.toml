@@ -1,0 +1,13 @@
+name = "cervantes-grafos"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cervantes-grafos"
+database_id = "fae88ba7-f369-4d30-900b-527e5626f53d"

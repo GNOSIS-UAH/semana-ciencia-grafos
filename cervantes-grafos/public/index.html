@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Los atacantes piensan en grafos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  /* paleta «soot and lime» y tipos repartidos por tasteskill (software, radio sharp) */
+  --bg:#0f0f0f; --surface:#1a1a1a; --ink:#ffffff; --muted:#8f8f8f;
+  --accent:#dafa9c; --accent-ink:#0f0f0f;
+  --raised:color-mix(in oklab,var(--ink) 8%,var(--surface));
+  --line:color-mix(in oklab,var(--ink) 13%,transparent); --line-strong:color-mix(in oklab,var(--ink) 26%,transparent);
+  --bad:#ff6b5e; --ok:var(--accent); --green:var(--accent); --red:var(--bad);
+  --font-display:"Host Grotesk",system-ui,sans-serif; --font-text:"Host Grotesk",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace; --mono:var(--font-mono);
+  --display-weight:500; --display-tracking:-0.035em;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px; --s-8:64px; --s-9:96px;
+  --t-label:13px; --t-small:14px; --t-body:16px; --t-lead:20px; --t-h3:28px;
+  --t-h2:clamp(30px,1.72vw + 23.3px,48px); --t-h1:clamp(38px,3.24vw + 25.4px,72px); --t-stat:clamp(28px,.952vw + 24.29px,38px);
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-btn:4px;
+  --btn-h:44px; --nav:72px; --gut:80px;
+  --ease:cubic-bezier(.2,.8,.2,1); --ease-enter:cubic-bezier(.22,1,.36,1);
+}
+@media (max-width:1023px){:root{--gut:48px}}
+@media (max-width:639px){:root{--gut:24px;--nav:56px}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:400 var(--t-body)/1.5 var(--font-text);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+body.app{--gut:24px}
+button{font:inherit;cursor:pointer;color:inherit}
+input{font:inherit;color:inherit}
+b,strong{font-weight:500}
+.hidden{display:none!important}
+input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--ink);caret-color:var(--ink)}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono,pre{font-family:var(--font-mono)}
+
+/* ---------- cabecera ---------- */
+header{background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:var(--s-6);padding:0 var(--gut);min-height:var(--nav);flex-wrap:wrap}
+header h1{font:var(--display-weight) 20px/1 var(--font-display);letter-spacing:-.02em;margin:0}
+.pill{display:flex;align-items:baseline;gap:var(--s-2);font-size:var(--t-label);white-space:nowrap;color:var(--muted)}
+.pill b{font-size:var(--t-body);font-weight:500;color:var(--ink)}
+.pill.num b{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.pill.low b{color:var(--bad)}
+.spacer{flex:1}
+
+/* ---------- botones: un primario relleno, un secundario con borde ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;height:var(--btn-h);padding:0 var(--s-5);border-radius:var(--r-btn);border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);font-weight:500;font-size:var(--t-body);white-space:nowrap;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),transform 150ms var(--ease)}
+.btn.red,.btn.green{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{background:color-mix(in oklab,var(--bg) 90%,var(--ink));border-color:color-mix(in oklab,var(--ink) 40%,transparent);transform:translateY(-1px)}
+  .btn.red:hover,.btn.green:hover{background:color-mix(in oklab,var(--accent) 86%,var(--ink));border-color:transparent}
+}
+.btn:active{transform:translateY(1px) scale(.985);transition-duration:90ms}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.link{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px;transition:text-decoration-color 150ms var(--ease)}
+.link:hover{text-decoration-color:var(--ink)}
+
+/* ---------- primera pantalla: entrada, nombre, espera ---------- */
+.center{max-width:calc(1280px + 2*var(--gut));margin:0 auto;padding:var(--s-7) var(--gut) var(--s-8);min-height:calc(100vh - var(--nav) - 1px);display:grid;grid-template-columns:repeat(12,1fr);column-gap:var(--s-5);align-items:center}
+.hero-copy{grid-column:1 / span 7}
+.hero-side{grid-column:9 / span 4}
+.center h2{font:var(--display-weight) var(--t-h1)/1.02 var(--font-display);letter-spacing:-.04em;margin:0;text-wrap:balance}
+.center .lead{font-size:var(--t-lead);line-height:1.5;margin:var(--s-5) 0 0;max-width:34em}
+.center .fact{font-size:var(--t-small);color:var(--muted);margin:var(--s-6) 0 0;font-family:var(--font-mono)}
+.field{display:block;margin-bottom:var(--s-4)}
+.field span{display:block;font-size:var(--t-small);font-weight:500;margin-bottom:var(--s-2)}
+.field input{width:100%;height:48px;padding:0 var(--s-3);border-radius:var(--r-sm);border:1px solid var(--line-strong);background:var(--bg);font-size:var(--t-body)}
+.hero-side .btn{width:100%}
+.center .err{color:var(--bad);font-size:var(--t-small);margin-top:var(--s-3);min-height:21px}
+.rows{margin:0;padding:0;list-style:none}
+.rows li{display:grid;grid-template-columns:104px 1fr;gap:var(--s-4);padding:var(--s-4) 0;border-bottom:1px solid var(--line)}
+.rows li:first-child{border-top:1px solid var(--line)}
+.rows .k{font-size:var(--t-label);color:var(--muted);padding-top:3px}
+/* la primera pantalla entra una vez */
+@media (prefers-reduced-motion:no-preference){
+  .center .hero-copy>*,.center .hero-side{animation:enter 700ms var(--ease-enter) both}
+  .center .hero-copy>:nth-child(2){animation-delay:90ms}
+  .center .hero-copy>:nth-child(3){animation-delay:180ms}
+  .center .hero-side{animation-delay:260ms}
+}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (max-width:1023px){.hero-copy,.hero-side{grid-column:1 / -1}.hero-side{margin-top:var(--s-7);max-width:480px}.center{align-content:center}}
+
+/* ---------- juego ---------- */
+#game{display:grid;grid-template-columns:minmax(0,1fr) 432px;gap:var(--s-5);padding:var(--s-5) var(--gut);height:calc(100vh - var(--nav) - 1px)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+#graphCard{display:flex;flex-direction:column;min-height:0}
+#graphHead{padding:var(--s-3) var(--s-4);border-bottom:1px solid var(--line);display:flex;gap:var(--s-2) var(--s-5);align-items:center;flex-wrap:wrap;font-size:var(--t-label);color:var(--muted)}
+#graphHead b{color:var(--ink);font-weight:500}
+#graphWrap{flex:1;min-height:0;position:relative}
+svg#graph{width:100%;height:100%;display:block}
+.legend{display:flex;gap:var(--s-2) var(--s-4);flex-wrap:wrap;align-items:center}
+.legend i{font-style:normal;display:inline-flex;align-items:center;gap:var(--s-2)}
+.legend svg{color:var(--ink)}
+.sw{width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.lg{display:inline-block;width:20px;border-top:2px solid var(--ink)}
+.lg.dash{border-top-style:dashed}
+.lg.dot{border-top:2px dotted var(--muted)}
+.cb{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line-strong);font-family:var(--font-mono);font-size:12px;color:var(--ink)}
+#side{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:var(--s-1);padding:var(--s-2);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:none;height:36px;border-radius:var(--r-sm);font-weight:500;font-size:var(--t-small);color:var(--muted);transition:color 150ms var(--ease),background-color 150ms var(--ease)}
+.tabs button:hover{color:var(--ink)}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.tabbody{flex:1;overflow:auto;padding:var(--s-5)}
+.ch{display:flex;gap:var(--s-4);align-items:center;height:64px;padding:0 var(--s-4);border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:var(--s-2);background:var(--surface);width:100%;text-align:left;transition:transform 180ms var(--ease),border-color 180ms var(--ease)}
+@media (hover:hover) and (pointer:fine){.ch:hover{transform:translateY(-2px);border-color:var(--line-strong)}}
+.ch .ico{width:32px;flex:none;font-family:var(--font-mono);font-size:var(--t-label);color:var(--muted);display:flex;align-items:center}
+.ch .t{font-weight:500;line-height:22px}
+.ch .s{font-size:var(--t-label);line-height:18px;color:var(--muted);font-family:var(--font-mono)}
+.ch .st{margin-left:auto;font-family:var(--font-mono);font-size:var(--t-small);white-space:nowrap}
+.ch.done .st{color:var(--accent)}
+.ch.locked .t,.ch.locked .st{color:var(--muted)}
+.stars{letter-spacing:1px;font-size:var(--t-label)}
+.ch.locked .stars{color:var(--muted)}
+.phaseTitle{font-size:var(--t-label);font-weight:500;color:var(--muted);margin:var(--s-6) 0 var(--s-3)}
+.tabbody>.phaseTitle:first-child{margin-top:0}
+/* avisos: texto sobre el panel, con una regla, nunca una caja dentro de otra */
+.note{font-size:var(--t-body);line-height:1.5;margin:0 0 var(--s-5);padding-bottom:var(--s-5);border-bottom:1px solid var(--line)}
+.note.warn,.note.ok,.note.bad{border-bottom:0;padding:0 0 0 var(--s-4);border-left:2px solid var(--accent)}
+.note.bad{border-left-color:var(--bad)}
+.note small,.note .dim{font-size:var(--t-small);color:var(--muted)}
+.route{display:flex;flex-wrap:wrap;gap:var(--s-2);align-items:center;min-height:32px;margin-bottom:var(--s-5)}
+.route .n{border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:var(--s-1) var(--s-2);font-size:var(--t-label);line-height:20px;font-family:var(--font-mono)}
+.route .arr{color:var(--muted)}
+.route .arr.pend{color:var(--bad)}
+.route .n.pend{border-style:dashed}
+.lesson{display:block;width:100%;text-align:left;background:none;border:0;border-left:2px solid var(--line-strong);color:var(--ink);font:inherit;padding:var(--s-2) 0 var(--s-2) var(--s-4);margin:0 0 var(--s-4);cursor:pointer;border-radius:0}
+.lesson .k{font-family:var(--font-mono);font-size:var(--t-label);color:var(--muted);display:block;margin-bottom:var(--s-1)}
+.lesson b{font-weight:500}
+.lesson small{display:block;color:var(--muted);font-size:var(--t-small);margin-top:var(--s-1)}
+.lesson.on{border-left-color:var(--accent)}
+.lesson.on.cutl{border-left-color:var(--bad)}
+.lesson:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dj{width:100%;height:auto;display:block;margin:var(--s-4) 0;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-md)}
+.dj line{stroke:var(--muted);stroke-width:1.5}
+.dj .nd circle{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.dj .nd.st circle{fill:var(--accent);stroke:var(--accent)}
+.dj .nd text{fill:var(--ink);font:500 15px var(--font-mono);text-anchor:middle;dominant-baseline:central}
+.dj .nd.st text{fill:var(--accent-ink)}
+.dj .lb{fill:var(--muted);font:400 12px var(--font-text);text-anchor:middle}
+.dj .w circle{fill:var(--bg);stroke:var(--line-strong)}
+.dj .w text{fill:var(--ink);font:500 12px var(--font-mono);text-anchor:middle;dominant-baseline:central}
+.quote{font:var(--display-weight) var(--t-lead)/1.35 var(--font-display);letter-spacing:-.01em;margin:var(--s-6) 0 var(--s-2);text-wrap:balance}
+.quote + .dim{font-size:var(--t-small);color:var(--muted)}
+.route .empty{font-size:var(--t-small);color:var(--muted)}
+.stats{display:flex;gap:var(--s-6);margin-bottom:var(--s-5)}
+.stat .k{font-size:var(--t-label);color:var(--muted)}
+.stat .v{font:var(--display-weight) var(--t-stat)/1.1 var(--font-display);letter-spacing:var(--display-tracking);font-variant-numeric:tabular-nums}
+.stat .v small{font:400 var(--t-small)/1 var(--font-text);letter-spacing:0;color:var(--muted)}
+.row{display:flex;gap:var(--s-2);flex-wrap:wrap}
+.row .btn{padding:0 var(--s-4)}
+.fb{margin-top:var(--s-4);min-height:24px}
+.fb.ok{color:var(--accent)} .fb.bad{color:var(--bad)}
+.final .v{font:var(--display-weight) var(--t-h1)/1 var(--font-display);letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:var(--s-2) 0}
+
+/* ---------- grafo: blanco sobre negro, el lima marca lo que es vuestro ---------- */
+.edge line.vis{stroke:#8f8f8f;stroke-width:2;transition:stroke 150ms var(--ease)}
+.edge .hit{stroke:transparent;stroke-width:16;cursor:default}
+.edge.done line.vis{stroke:var(--ink);stroke-width:2.5}
+.edge.avail line.vis{stroke:var(--ink);stroke-dasharray:8 6}
+.edge.locked line.vis{stroke:#5e5e5e;stroke-dasharray:2 6}
+.atk .edge.avail .hit,.atk .edge.locked .hit,.atk .edge.done .hit{cursor:pointer}
+.atk .edge.avail:hover line.vis{stroke:var(--accent)}
+.edge.new line.vis{stroke:var(--accent)}
+.edge.path line.vis{stroke:var(--accent);stroke-width:4.5;stroke-dasharray:none}
+.edge.cut line.vis{stroke:var(--bad);stroke-dasharray:6 5;stroke-width:3}
+.edge.alive line.vis{stroke:var(--bad);stroke-width:4}
+.edge.forbid line.vis{stroke:#3d3d3d}
+.def .edge .hit{cursor:pointer}
+.def .edge:hover line.vis{stroke:var(--bad)}
+.def .edge.forbid:hover line.vis{stroke:#3d3d3d}
+.elabel{font-size:13px;fill:#d0d0d0;paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.edge.locked .elabel{fill:#8f8f8f}
+.estar{font-size:13px;fill:var(--ink);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--surface);stroke-width:6px;stroke-linejoin:round;pointer-events:none}
+.edge.locked .estar{fill:#8f8f8f}
+.cost circle{fill:var(--bg);stroke:var(--line-strong);stroke-width:1}
+.cost text{font-family:var(--font-mono);font-size:13px;font-weight:500;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.node{cursor:pointer}
+.node .b{fill:var(--surface);stroke:var(--ink);stroke-width:1.5;transition:fill 300ms var(--ease),stroke 150ms var(--ease)}
+.node .gl{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.node.owned .b{fill:var(--accent);stroke:var(--accent)}
+.node.owned .gl{stroke:var(--accent-ink)}
+.node .ring{fill:none;stroke:none;stroke-width:1.5}
+.node.target .ring{stroke:var(--ink)}
+.node.inroute .ring{stroke:var(--accent);stroke-width:2}
+.node:hover .b{stroke:var(--accent)}
+.node .nl{font-size:14px;font-weight:500;text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:5px}
+.node .ns{font-size:13px;text-anchor:middle;fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:5px}
+
+/* ---------- modal ---------- */
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh var(--s-4);overflow:auto;z-index:20}
+#modal{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:800px;width:100%;padding:var(--s-7);position:relative}
+@media (prefers-reduced-motion:no-preference){#modal{animation:enter 200ms var(--ease) both}}
+:is(#modal,#chPage) h3{font:var(--display-weight) var(--t-h3)/1.15 var(--font-display);letter-spacing:-.03em;margin:0 var(--s-7) var(--s-2) 0}
+:is(#modal,#chPage) h3 .id{font:400 var(--t-small)/1 var(--font-mono);letter-spacing:0;color:var(--muted);margin-right:var(--s-3)}
+:is(#modal,#chPage) .sub{font-size:var(--t-lead);line-height:1.4;color:var(--muted);margin-bottom:var(--s-5)}
+:is(#modal,#chPage) .meta{font:400 var(--t-label)/1.5 var(--font-mono);color:var(--muted);margin:0 0 var(--s-6);padding-bottom:var(--s-5);border-bottom:1px solid var(--line)}
+:is(#modal,#chPage) .meta b{color:var(--ink);font-weight:400}
+#modal .x{position:absolute;right:var(--s-5);top:var(--s-5);border:1px solid var(--line-strong);background:var(--bg);border-radius:var(--r-btn);width:44px;height:44px;font-size:20px;line-height:1;transition:border-color 150ms var(--ease)}
+#modal .x:hover{border-color:var(--ink)}
+:is(#modal,#chPage) p{margin:0 0 var(--s-4)}
+:is(#modal,#chPage) ol{padding-left:var(--s-5);margin:0 0 var(--s-4)}
+:is(#modal,#chPage) li{margin-bottom:var(--s-2)}
+:is(#modal,#chPage) .q{margin:var(--s-6) 0 0;font-size:var(--t-lead);font-weight:500;line-height:1.3}
+.answer{display:flex;gap:var(--s-2);margin-top:var(--s-4)}
+.answer input{flex:1;height:48px;padding:0 var(--s-3);border-radius:var(--r-sm);border:1px solid var(--line-strong);background:var(--bg);font-family:var(--font-mono)}
+.answer input::placeholder,.field input::placeholder{color:var(--muted)}
+.answer .btn{height:48px}
+.hint{margin-top:var(--s-4);font-size:var(--t-small)}
+.gloss{margin:var(--s-5) 0 0;padding:var(--s-4) 0 0;border-top:1px solid var(--line);font-size:var(--t-small);color:var(--muted)}
+.gloss .gt{font-family:var(--font-mono);font-size:var(--t-label);margin-bottom:var(--s-2)}
+.gloss div{margin:0 0 var(--s-1)}
+.gloss b{color:var(--ink);font-weight:500}
+pre{font-size:var(--t-small);background:var(--bg);border:1px solid var(--line);padding:var(--s-4);border-radius:var(--r-md);overflow:auto;line-height:1.6;margin:0 0 var(--s-4)}
+table.t{border-collapse:collapse;width:100%;font-size:var(--t-small)}
+table.t td,table.t th{border-bottom:1px solid var(--line);padding:var(--s-2);text-align:left}
+table.t th{font-size:var(--t-label);font-weight:500;color:var(--muted)}
+table.t td.mono{font-size:var(--t-label)}
+.two{display:grid;grid-template-columns:1fr;gap:var(--s-5);margin-bottom:var(--s-4)}
+.two .phaseTitle{margin-top:0}
+.abc{font-family:var(--font-mono);letter-spacing:6px;font-size:var(--t-small);border:1px solid var(--line);padding:var(--s-3);border-radius:var(--r-md);text-align:center;overflow:auto}
+.mail{border-left:2px solid var(--line-strong);padding-left:var(--s-4);margin-bottom:var(--s-4)}
+.exif{margin-top:var(--s-4)}
+.pdfview{border:1px solid var(--line-strong);border-radius:var(--r-md);overflow:hidden;margin:0 0 var(--s-2)}
+.pdfview .pbar{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-2) var(--s-3);background:var(--bg);border-bottom:1px solid var(--line);font-size:var(--t-label);flex-wrap:wrap}
+.pdfview .pbar .btn{margin-left:auto;height:36px;padding:0 var(--s-4)}
+.pdfview .ppage{margin:var(--s-4) auto;width:min(360px,90%);background:#f4f4f2;color:#1a1a1a;border-radius:var(--r-sm);padding:var(--s-5);display:grid;gap:var(--s-2)}
+.pdfview .pt{font-weight:500;font-size:var(--t-body)}
+.pdfview .ps{font-size:var(--t-label);color:#555;margin-bottom:var(--s-2)}
+.pdfview .pl{height:7px;border-radius:2px;background:#cfcfcf}
+.pdfview .pchart{display:flex;align-items:flex-end;gap:var(--s-2);height:70px;margin:var(--s-2) 0}
+.pdfview .pchart i{flex:1;background:#7a7a7a;border-radius:2px 2px 0 0}
+.fakeweb{border:1px solid var(--line-strong);border-radius:var(--r-md);overflow:hidden;margin:0 0 var(--s-4)}
+.fakeweb .fbar{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3);background:var(--bg);border-bottom:1px solid var(--line);font:400 var(--t-label)/1.4 var(--font-mono);flex-wrap:wrap}
+.fakeweb .fbar input{width:7ch;height:36px;padding:0 var(--s-2);border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);font-family:var(--font-mono)}
+.fakeweb .fbar .btn{height:36px;padding:0 var(--s-4)}
+.fakeweb .fbar input.wide{flex:1;width:auto;min-width:0}
+.term{background:#050505;border:1px solid var(--line-strong);border-radius:var(--r-md);font:400 var(--t-small)/1.55 var(--font-mono);margin:0 0 var(--s-4);overflow:hidden}
+.term .tout{padding:var(--s-3) var(--s-4) 0;white-space:pre;overflow:auto;max-height:340px;color:#d6d6d6}
+.term .tout .ok{color:var(--accent)} .term .tout .dim{color:var(--muted)}
+.term .tin{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-4) var(--s-3)}
+.term .tin span{color:var(--accent)}
+.term .tin input{flex:1;min-width:0;background:transparent;border:0;color:var(--ink);font:inherit;outline:none;height:28px}
+.term .tin input:focus-visible{outline:1px solid var(--line-strong)}
+.fakeweb .fpage{padding:var(--s-4);font-size:var(--t-small);min-height:120px}
+.fakeweb .fpage h4{margin:0 0 var(--s-2);font-size:var(--t-body);font-weight:500}
+.fakemail{border:1px solid var(--line-strong);border-radius:var(--r-md);padding:var(--s-4);margin:0 0 var(--s-4);font-size:var(--t-small);position:relative;padding-bottom:var(--s-7)}
+.fakemail .fakebtn{display:inline-block;background:var(--accent);color:var(--accent-ink);padding:var(--s-2) var(--s-4);border-radius:var(--r-btn);font-weight:500;cursor:pointer}
+.fakemail .status{position:absolute;left:0;right:0;bottom:0;padding:var(--s-1) var(--s-3);background:var(--bg);border-top:1px solid var(--line);font:400 var(--t-label)/1.6 var(--font-mono);color:var(--muted);visibility:hidden;overflow:auto;white-space:nowrap}
+.fakemail .fakebtn:hover~.status,.fakemail .fakebtn:focus~.status{visibility:visible}
+.stego{display:grid;gap:var(--s-3);margin:0 0 var(--s-4)}
+.stego canvas{width:100%;height:auto;border-radius:var(--r-md);border:1px solid var(--line);image-rendering:pixelated;background:#0e0f10}
+.zoombox{display:grid;gap:var(--s-3);margin:0 0 var(--s-4)}
+.zoombox .zv{aspect-ratio:8/5;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-md);cursor:grab;touch-action:none;background:#0e0f10}
+.zoombox .zv.drag{cursor:grabbing}
+.zoombox img{display:block;width:100%;height:auto;max-width:none;user-select:none;-webkit-user-drag:none}
+.zoombox input[type=range],.stego input[type=range]{accent-color:var(--accent)}
+.zoombox label{display:grid;grid-template-columns:110px 1fr;align-items:center;font-size:var(--t-small);color:var(--muted)}
+.stego label{display:grid;grid-template-columns:110px 1fr;align-items:center;font-size:var(--t-small);color:var(--muted)}
+.lessonbox{margin-top:var(--s-4);padding:var(--s-3) var(--s-4);border:1px solid var(--line);border-radius:var(--r-md);font-size:var(--t-small);color:var(--muted)}
+.lessonbox b{color:var(--ink);font-weight:500}
+/* pruebas capturadas: objetos de otro sitio, sobre fondo claro */
+.postit{background:#e8d45a;color:#1c1a10;width:240px;padding:var(--s-5) var(--s-4);border-radius:2px;font-family:var(--font-mono);font-size:18px;line-height:28px;margin:var(--s-4) auto var(--s-5)}
+.insta{background:#fff;color:#111;border-radius:var(--r-md);max-width:420px;margin:0 auto;overflow:hidden}
+.insta .top{display:flex;gap:var(--s-3);align-items:center;padding:var(--s-3) var(--s-4);border-bottom:1px solid #e3e3e3}
+.insta .av{width:40px;height:40px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:500}
+.insta img.av{display:block;object-fit:cover;background:#ddd}
+.insta img.pic{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;padding:0;border-radius:var(--r-sm);background:#ececec;margin:var(--s-2) 0 var(--s-3)}
+.insta .bio{font-size:var(--t-label);color:#5f5f5f}
+.post{padding:var(--s-3) var(--s-4);border-bottom:1px solid #e3e3e3;font-size:var(--t-small)}
+.post:last-child{border-bottom:0}
+.post .d{font-size:var(--t-label);color:#5f5f5f}
+.post .pic{font-family:var(--font-mono);font-size:var(--t-label);text-align:center;background:#ececec;color:#5f5f5f;border-radius:var(--r-sm);padding:var(--s-6) var(--s-3);margin:var(--s-2) 0}
+#chPage{max-width:960px;margin:0 auto;padding:var(--s-5) var(--gut) var(--s-8)}
+#chPage .chbar{display:flex;align-items:center;gap:var(--s-4);margin-bottom:var(--s-5)}
+#chPage .chbar .where{font:400 var(--t-label)/1.4 var(--font-mono);color:var(--muted)}
+#chBody{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:var(--s-7)}
+@media (prefers-reduced-motion:no-preference){#chBody{animation:enter 200ms var(--ease) both}}
+@media (max-width:640px){#chBody{padding:var(--s-5)}}
+.openext{display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap;margin:0 0 var(--s-4)}
+.openext span{font-size:var(--t-small);color:var(--muted)}
+
+@media (max-width:1100px){#game{grid-template-columns:1fr;height:auto}#graphWrap{height:62vh}.two{grid-template-columns:1fr}}
+
+#paused{position:fixed;inset:0;background:rgba(15,15,15,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;text-align:center}
+#paused h2{font:var(--display-weight) var(--t-h2)/1.1 var(--font-display);letter-spacing:var(--display-tracking);margin:0 0 var(--s-3)}
+#paused p{color:var(--muted);margin:0;font-size:var(--t-lead)}
+#conn{position:fixed;bottom:var(--s-4);left:50%;transform:translateX(-50%);background:var(--bad);color:#0f0f0f;padding:var(--s-2) var(--s-4);border-radius:var(--r-btn);font-weight:500;z-index:40}
+</style>
+</head>
+<body>
+<header>
+  <h1>Los atacantes piensan en grafos</h1>
+  <div class="spacer"></div>
+  <div class="pill hidden" id="hTeam"></div>
+  <div class="pill hidden" id="hPhase"></div>
+  <div class="pill num hidden" id="hClock"></div>
+  <div class="pill num hidden" id="hScore"></div>
+  <div class="pill num hidden" id="hRank"></div>
+</header>
+
+<!-- ================= LOGIN ================= -->
+<section id="login" class="center hidden">
+  <div class="hero-copy">
+    <h2>Operación Cervantes: atacad una empresa siguiendo su grafo</h2>
+    <p class="lead">Un ejercicio de equipo rojo por parejas. Partís de la cuenta de un becario y tenéis que llegar a Domain Admins.</p>
+    <p class="fact">14 nodos · 18 flechas · 60 minutos</p>
+  </div>
+  <form id="loginForm" class="hero-side" autocomplete="off">
+    <label class="field"><span>Usuario</span><input id="lUser" placeholder="pareja01" autocapitalize="off"></label>
+    <label class="field"><span>Contraseña</span><input id="lPass" type="password"></label>
+    <button class="btn red">Iniciar sesión</button>
+    <div class="err" id="lFb"></div>
+  </form>
+</section>
+
+<!-- ================= NOMBRE ================= -->
+<section id="naming" class="center hidden">
+  <div class="hero-copy">
+    <h2>Elegid el nombre de vuestra pareja</h2>
+    <p class="lead">Es el que aparecerá en la clasificación del aula. Solo se puede elegir una vez.</p>
+  </div>
+  <form id="nameForm" class="hero-side" autocomplete="off">
+    <label class="field"><span>Nombre de la pareja</span><input id="nName" maxlength="30" placeholder="Los Nodos"></label>
+    <button class="btn red">Guardar nombre</button>
+    <div class="err" id="nFb"></div>
+  </form>
+</section>
+
+<!-- ================= ESPERA ================= -->
+<section id="waiting" class="center hidden">
+  <div class="hero-copy">
+    <h2>Esperando a que el profesor abra la operación</h2>
+    <p class="lead">Cervantes Logística S.A. os ha contratado como equipo rojo: atacáis la empresa con permiso, para encontrar sus puntos débiles antes que los delincuentes.</p>
+    <p class="fact">sesión: juan.perez@cervantes-logistica.es</p>
+  </div>
+  <ul class="rows hero-side">
+    <li><span class="k">Partida</span><span>La cuenta de Juan, el becario. Su contraseña apareció en una filtración</span></li>
+    <li><span class="k">Objetivo</span><span>El grupo Domain Admins, que controla toda la red</span></li>
+    <li><span class="k">Mapa</span><span>Veis el grafo entero, como en BloodHound. Cada flecha se explota resolviendo su reto</span></li>
+    <li><span class="k">Rutas</span><span>Hay varias: cortas con retos difíciles y largas con retos fáciles. Elegís vosotros</span></li>
+  </ul>
+</section>
+
+<!-- ================= JUEGO ================= -->
+<section id="game" class="hidden">
+  <div class="card" id="graphCard">
+    <div id="graphHead">
+      <div class="legend">
+        <i data-ic="user">persona</i><i data-ic="pc">ordenador</i><i data-ic="server">servidor</i><i data-ic="group">grupo</i><i data-ic="svc">cuenta de servicio</i>
+        <i><span class="sw"></span>lo controláis</i>
+        <i id="legAtk"><span class="lg"></span>explotada <span class="lg dash"></span>atacable <span class="lg dot"></span>bloqueada · ★ dificultad</i>
+        <i id="legCost" class="hidden"><span class="cb">3</span>ruido del salto</i>
+      </div>
+      <div class="spacer"></div>
+      <div id="graphHint"></div>
+    </div>
+    <div id="graphWrap"><svg id="graph" viewBox="0 24 1000 664" preserveAspectRatio="xMidYMid meet"></svg></div>
+  </div>
+  <div class="card" id="side">
+    <div class="tabs">
+      <button data-tab="retos" class="on">Retos</button>
+      <button data-tab="ruta">Ruta</button>
+      <button data-tab="puntos">Puntos</button>
+    </div>
+    <div class="tabbody" id="tab-retos"></div>
+    <div class="tabbody hidden" id="tab-ruta"></div>
+    <div class="tabbody hidden" id="tab-puntos"></div>
+  </div>
+</section>
+
+<!-- ================= RETO (vista a pantalla completa, dirección #/reto/ID) ================= -->
+<section id="chPage" class="hidden">
+  <div class="chbar"><button class="btn" id="chBack">← Volver al grafo</button><span class="where" id="chWhere"></span></div>
+  <div id="chBody"></div>
+</section>
+
+<div id="overlay" class="hidden"><div id="modal"><button class="x" id="mClose">×</button><div id="mBody"></div></div></div>
+<div id="paused" class="hidden"><h2>Partida en pausa</h2><p>Mirad al profesor</p></div>
+<div id="conn" class="hidden">Sin conexión con el servidor. Reintentando…</div>
+
+<script>
+/* =========================================================================
+   Cliente del juego. Todo lo que puntúa se valida en el servidor (/api).
+   Aquí solo están los textos de los retos y el dibujo del grafo.
+   ========================================================================= */
+const NODES = {
+  lucia:    {l:'Juan',        s:'becario',              k:'user', x:90,  y:320},
+  pcrec:    {l:'PC-RECEPCION', s:'ordenador',            k:'pc', x:240, y:505},
+  raul:     {l:'Raúl',         s:'soporte técnico',      k:'user', x:405, y:575},
+  soporte:  {l:'Soporte IT',   s:'grupo',                k:'group', x:575, y:575},
+  srvfich:  {l:'SRV-FICHEROS', s:'servidor',             k:'server', x:715, y:545},
+  svcbackup:{l:'svc_backup',   s:'cuenta de servicio',   k:'svc', x:875, y:475},
+  svcweb:   {l:'svc_web',      s:'cuenta de servicio',   k:'svc', x:165, y:100},
+  srvweb:   {l:'SRV-WEB',      s:'servidor de la intranet',k:'server', x:480, y:75},
+  jorge:    {l:'Jorge',        s:'jefe de ventas',       k:'user', x:360, y:245},
+  pcventas: {l:'PC-VENTAS-07', s:'ordenador',            k:'pc', x:550, y:225},
+  marta:    {l:'Marta',        s:'recursos humanos',     k:'user', x:330, y:380},
+  ana:      {l:'Ana',          s:'administradora',       k:'user', x:720, y:250},
+  da:       {l:'Domain Admins',s:'objetivo',        k:'group', x:915, y:265},
+  pablo:    {l:'Pablo',        s:'sistemas',             k:'user', x:460, y:450},
+};
+const START='lucia', TARGET='da';
+// glifos de línea (24x24) por tipo de nodo, y un candado
+const IC={
+ user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+ group:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ pc:'<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+ server:'<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/>',
+ svc:'<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+ lock:'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+};
+const icon=n=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+document.querySelectorAll('[data-ic]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.ic)));
+
+// Glosario: una línea por palabra técnica que aparece en cada reto
+const GL={
+ R1:[['Intranet','la web interna de una empresa, solo para sus empleados.'],['Cuenta de servicio','la cuenta que usa un programa, no una persona (por eso se llama svc_…). Suele tener muchos permisos y una contraseña que nadie cambia.'],['Base64','una forma de escribir datos solo con letras y números. No es un cifrado: cualquiera lo deshace.']],
+ R2:[['Hash','huella de una contraseña: siempre sale igual y no se puede «dar la vuelta».'],['Ataque de diccionario','calcular el hash de muchas contraseñas habituales y buscar cuál coincide con el filtrado.']],
+ R3:[['OSINT','inteligencia de fuentes abiertas: información que cualquiera puede encontrar en internet, como redes sociales.']],
+ R4:[['Cifrado César','un cifrado por sustitución en el que todas las letras se desplazan lo mismo. Si conocéis el desplazamiento, lo descifráis.']],
+ R5:[['Administrador local','la cuenta que manda en un ordenador concreto: puede instalar, borrar y ver todo lo que hay en él.'],['Metadatos','datos sobre el documento que no se ven en la página: autor, programa, fechas… Se consultan en las propiedades del archivo.']],
+ R6:[['LOGON / LOGOFF','inicio y cierre de sesión. Una sesión abierta deja la identidad del usuario en la memoria del equipo.']],
+ R7:[['Puerto','número que identifica cada servicio de un equipo, como las puertas de un edificio.'],['open / closed / filtered','abierto (responde), cerrado (no hay servicio) o filtrado (un cortafuegos no deja ver).'],['SMB','el protocolo de Windows para compartir carpetas e impresoras en red. nmap lo llama <span class="mono">microsoft-ds</span>.']],
+ R8:[['Script .bat','fichero con órdenes que Windows ejecuta una tras otra.'],['REM','comentario: una nota para personas que el ordenador ignora.'],['net use','orden que conecta con una carpeta de otro equipo usando un usuario y su contraseña.']],
+ R9:[['Ruta','la parte de una dirección web que va después del dominio, como /fotos/.'],['Panel de administración','la página desde la que se controla una web o un servidor.']],
+ R10:[['Identificador (SID)','número único con el que Windows nombra a cada usuario y grupo. Las listas de permisos usan el número, no el nombre.'],['Grupo anidado','un grupo que es miembro de otro grupo. Hereda sus permisos.'],['Restablecer contraseña','poner una contraseña nueva sin saber la anterior: quien puede hacerlo puede entrar como esa persona. En el grafo aparece como «puede cambiar la contraseña de».']],
+ R11:[['Proceso','un programa en marcha. Cada uno tiene un número (PID) y se ejecuta en nombre de un usuario.'],['Token','el «pase» de un proceso que dice en nombre de quién actúa. Quien lo copia actúa como esa persona.']],
+ R12:[['Dominio','el conjunto de usuarios, grupos y equipos de una empresa que se gestionan desde un mismo sitio.'],['ntds.dit','el fichero donde el dominio guarda los hashes de todas las contraseñas.'],['SYSTEM','fichero con la clave necesaria para leer ntds.dit. Sin él, ntds.dit no sirve.']],
+ R13:[['Seguridad física','proteger lo que se puede ver o tocar: puestos, pantallas, papeles y puertas.'],['Mesa limpia','norma de empresa: al levantarse del puesto no se deja a la vista nada con información sensible.']],
+};
+const CH = [
+ {id:'R1', ph:1, t:'La intranet', s:'Una web a medio terminar',
+  body:`<p>La empresa estrena intranet y el informático tenía prisa. Os habéis plantado ante la pantalla de inicio de sesión, pero no tenéis ni usuario ni contraseña.</p>
+  <p>El navegador descarga el código completo de cada página, aunque no lo enseñe. Abrid la intranet, haced <b>clic derecho sobre el formulario → Inspeccionar</b> y leed lo que el desarrollador dejó escrito. Ojo: la contraseña no aparece tal cual, está <i>disfrazada</i>.</p>
+  <p class="openext"><a class="btn" href="/intranet/" target="_blank" rel="noopener">Abrir la intranet ↗</a><span>Se abre en otra pestaña. Cuando tengáis la contraseña, volved a esta y escribidla abajo.</span></p>`,
+  q:'¿Cuál es la contraseña de la cuenta svc_web?'},
+ {id:'R2', ph:1, t:'La filtración', s:'Contraseñas en un foro de fútbol',
+  body:`<p>Jorge, el jefe de ventas, se registró con el correo del trabajo en un foro de fútbol que sufrió una <b>filtración</b>. El foro no guardaba las contraseñas en claro, sino su <b>hash MD5</b>: una «huella» que siempre sale igual para la misma contraseña.</p>
+  <div class="two">
+   <div><div class="phaseTitle">Datos filtrados del foro</div>
+    <table class="t"><tr><th>correo</th><th>hash MD5</th></tr>
+     <tr><td>pepe_ultra@mail.com</td><td class="mono">e10adc3949ba59abbe56e057f20f883e</td></tr>
+     <tr><td>jorge.ruiz@cervantes-logistica.es</td><td class="mono">204553992b85140f7158a7b953914423</td></tr>
+     <tr><td>laura.m@mail.com</td><td class="mono">ac3665f6acae8bd267ed92a71a71313b</td></tr>
+     <tr><td>xavi99@mail.com</td><td class="mono">dea56e47f1c62c30b83b70eb281a6c39</td></tr>
+    </table></div>
+   <div><div class="phaseTitle">Diccionario de contraseñas habituales</div>
+    <table class="t"><tr><th>contraseña</th><th>hash MD5</th></tr>
+     <tr><td>123456</td><td class="mono">e10adc3949ba59abbe56e057f20f883e</td></tr>
+     <tr><td>qwerty</td><td class="mono">d8578edf8458ce06fbc5bb76a58c5ca4</td></tr>
+     <tr><td>futbol</td><td class="mono">7b08b9eb96845b169b713669020f6be4</td></tr>
+     <tr><td>barcelona</td><td class="mono">dea56e47f1c62c30b83b70eb281a6c39</td></tr>
+     <tr><td>realmadrid</td><td class="mono">e8c522a4c9bdc5ea1f7a0483d965e196</td></tr>
+     <tr><td>princesa</td><td class="mono">ac3665f6acae8bd267ed92a71a71313b</td></tr>
+     <tr><td>verano2023</td><td class="mono">bc95aaafa4c5cbd8201a2e80c73c7107</td></tr>
+     <tr><td>hola1234</td><td class="mono">ccee5504c9d889922b101124e9e43b71</td></tr>
+     <tr><td>madrid2024</td><td class="mono">204553992b85140f7158a7b953914423</td></tr>
+     <tr><td>sevilla</td><td class="mono">ba5feb35eabd76f18fbe4b45531bc2ab</td></tr>
+     <tr><td>alcala1499</td><td class="mono">60bcddd7f2d09aa80512cc4004ed67df</td></tr>
+    </table></div>
+  </div>
+  <p>Como Jorge reutiliza contraseñas, la del foro será también la del trabajo.</p>`,
+  q:'¿Cuál es la contraseña de Jorge?'},
+ {id:'R3', ph:1, t:'Perfil público', s:'OSINT: lo que se publica en redes',
+  body:`<p>Marta trabaja en Recursos Humanos. En la intranet circula este aviso:</p>
+  <div class="mail"><b>De:</b> Seguridad IT · <b>Asunto:</b> Recordatorio<br>En el último simulacro descubrimos que mucha gente usa como contraseña <b>el nombre de su mascota seguido del año en que nació la mascota</b> (por ejemplo, <span class="mono">luna2019</span>). ¡No lo hagáis!</div>
+  <p>Su perfil en una red social es público:</p>
+  <div class="insta">
+   <div class="top"><img class="av" src="/ig/avatar.jpg" alt=""><div><b>marta.lopez.rrhh</b><div class="bio">RR.HH. en Cervantes Logística</div></div></div>
+   <div class="post"><div class="d">12 de marzo de 2026</div><img class="pic" src="/ig/oficina.jpg" alt="Un café con leche junto a un portátil" loading="lazy">¡Primer día en Recursos Humanos de Cervantes Logística!</div>
+   <div class="post"><div class="d">4 de junio de 2026</div><img class="pic" src="/ig/toby.jpg" alt="Un perro con gorro de fiesta entre globos" loading="lazy">¡Feliz cumple a mi <b>Toby</b>! Ya tiene <b>5 añitos</b> y sigue igual de loco</div>
+   <div class="post"><div class="d">20 de agosto de 2026</div><img class="pic" src="/ig/cadiz.jpg" alt="Una playa de Cádiz al anochecer" loading="lazy">Desconectando en Cádiz. ¡Nada de correos!</div>
+  </div>
+  <p class="dim" style="font-size:var(--t-label);text-align:center;margin-top:var(--s-2)">Fotos de Wikimedia Commons, recortadas: Shixart1985 (CC BY 2.0), Hubert Figuière (CC BY-SA 2.0), Puertomenesto (CC BY-SA 3.0) y rawpixel (CC0).</p>`,
+  q:'¿Cuál es la contraseña de Marta?'},
+ {id:'R4', ph:1, t:'El pósit', s:'Un clásico de las oficinas',
+  body:`<p>Desde el PC de recepción (donde Juan puede iniciar sesión) veis un pósit pegado en el monitor. Raúl, de soporte técnico, lo dejó ahí «cifrado» para que nadie lo entendiera.</p>
+  <div class="postit">Raúl:<br><b>Vrsruwh2025</b></div>
+  <p>Raúl es fan de Julio César, que cifraba sus mensajes <b>desplazando cada letra 3 posiciones</b> en el alfabeto (A→D, B→E…). Los números no cambian.</p>
+  <div class="abc">ABCDEFGHIJKLMNOPQRSTUVWXYZ</div>`,
+  q:'¿Cuál es la contraseña real de Raúl?'},
+ {id:'R5', ph:1, t:'El PDF de objetivos', s:'Metadatos que delatan',
+  body:`<p>En el grafo se ve que Jorge es administrador de PC-VENTAS-07, pero no con su cuenta de siempre: para administrar el equipo usa una <b>cuenta aparte</b> (y, como ya sabéis, reutiliza la contraseña). Os falta saber cómo se llama esa cuenta.</p>
+  <p>Jorge ha publicado en su perfil profesional un PDF con los objetivos de su equipo. Los documentos guardan información oculta llamada <b>metadatos</b>: quién lo escribió, con qué programa, cuándo… Word, por ejemplo, pone como autor el <b>usuario de Windows</b> con el que se creó el documento, si nadie lo cambia.</p>
+  <div class="pdfview"><div class="pbar"><span class="mono">Objetivos_Q4.pdf</span><span class="dim">1 / 1</span><button class="btn" type="button" onclick="document.getElementById('pdfprops').classList.toggle('hidden')">Propiedades del documento</button></div>
+   <div class="ppage"><div class="pt">Objetivos del cuarto trimestre</div><div class="ps">Equipo de Ventas · Cervantes Logística</div>
+    <div class="pl" style="width:92%"></div><div class="pl" style="width:85%"></div><div class="pl" style="width:88%"></div><div class="pl" style="width:60%"></div>
+    <div class="pchart"><i style="height:40%"></i><i style="height:55%"></i><i style="height:70%"></i><i style="height:90%"></i></div>
+    <div class="pl" style="width:80%"></div><div class="pl" style="width:70%"></div></div></div>
+  <div id="pdfprops" class="exif hidden"><table class="t">
+   <tr><th>Campo</th><th>Valor</th></tr>
+   <tr><td>File name</td><td class="mono">Objetivos_Q4.pdf</td></tr>
+   <tr><td>Title</td><td class="mono">Objetivos Q4 - Ventas</td></tr>
+   <tr><td>Subject</td><td class="mono">Presentación de Jorge Ruiz</td></tr>
+   <tr><td>Author</td><td class="mono">jruiz_admin</td></tr>
+   <tr><td>Company</td><td class="mono">Cervantes Logística</td></tr>
+   <tr><td>Creator</td><td class="mono">Microsoft Word</td></tr>
+   <tr><td>Producer</td><td class="mono">Microsoft: Print To PDF</td></tr>
+   <tr><td>Created</td><td class="mono">03/11/2026 09:12</td></tr>
+   <tr><td>Modified</td><td class="mono">03/11/2026 09:40</td></tr>
+  </table></div>`,
+  q:'¿Con qué usuario administra Jorge su ordenador?'},
+ {id:'R6', ph:1, t:'El registro de sesiones', s:'Quién está conectado y dónde',
+  body:`<p>Como administradores de PC-VENTAS-07 habéis sacado el registro de inicios de sesión de hoy. Las sesiones abiertas son oro: si una administradora tiene la sesión abierta en un equipo que controláis, podéis «robar» su identidad. Para eso tenéis que localizar <b>la sesión de Ana que sigue abierta en este equipo</b>.</p>
+  <pre>HORA   EVENTO   USUARIO        EQUIPO
+07:50  LOGON    ana.garcia     PC-VENTAS-07
+08:02  LOGON    ana.garcia     SRV-WEB
+08:05  LOGON    jorge.ruiz     PC-VENTAS-07
+08:10  LOGOFF   ana.garcia     PC-VENTAS-07
+08:15  LOGON    ana.garcia     PC-RECEPCION
+08:20  LOGOFF   ana.garcia     PC-RECEPCION
+08:30  LOGOFF   ana.garcia     SRV-WEB
+08:41  LOGON    marta.lopez    PC-RRHH-02
+08:55  LOGON    ana.garcia     PC-VENTAS-07
+09:03  LOGOFF   jorge.ruiz     PC-VENTAS-07
+09:10  LOGON    ana.garcia     SRV-WEB
+09:12  LOGON    juan.perez    PC-RECEPCION
+09:20  LOGOFF   marta.lopez    PC-RRHH-02
+--- ahora son las 09:30 ---</pre>`,
+  q:'¿A qué hora abrió Ana la sesión que sigue abierta AHORA en PC-VENTAS-07? (formato hh:mm)'},
+ {id:'R7', ph:2, t:'Puertas abiertas', s:'Escaneo de puertos',
+  body:`<p>El equipo de Soporte IT puede acceder a las carpetas compartidas de un servidor de su red, pero no sabéis cuál es ni por dónde se entra. Con la cuenta de Raúl tenéis acceso a la red <span class="mono">10.0.2.0/24</span>.</p>
+  <p>Escanead la red con <b>nmap</b>, la herramienta clásica para ver qué «puertas» (puertos) tiene abiertas cada equipo. Escribid en el terminal <span class="mono">nmap 10.0.2.0/24</span> y pulsad Intro. (Es un terminal simulado: no se escanea nada de verdad.)</p>
+  <div class="term"><div class="tout" id="r7Out"></div><form class="tin" id="r7Form"><span>raul@soporte:~$</span><input id="r7Cmd" autocomplete="off" spellcheck="false" aria-label="Orden del terminal"></form></div>
+  <p>En Windows, las carpetas compartidas usan el protocolo <b>SMB</b>.</p>`,
+  q:'¿Qué equipo comparte carpetas y por qué puerto? (escribid la IP y el puerto, por ejemplo 10.0.2.99:80)'},
+ {id:'R8', ph:2, t:'El script de copias', s:'Lo que hay en las carpetas compartidas',
+  body:`<p>En una carpeta compartida de SRV-FICHEROS aparece un script que hace las copias de seguridad cada noche:</p>
+  <pre>@echo off
+REM ==== copia_nocturna.bat ====
+REM Autor: Raúl (Soporte IT)
+REM Contraseña antigua (ya NO funciona): Copia2025$
+set ORIGEN=D:\\Compartido
+set DESTINO=\\\\SRV-BACKUP\\copias
+set FECHA=%date:~6,4%%date:~3,2%%date:~0,2%
+
+net use %DESTINO% /user:CERVANTES\\svc_backup Copia2026$
+robocopy %ORIGEN% %DESTINO%\\%FECHA% /MIR /R:2 /W:5
+net use %DESTINO% /delete
+echo Copia terminada &gt;&gt; C:\\logs\\copias.txt</pre>
+  <p>La cuenta <b>svc_backup</b> tiene permiso para copiar <i>todo</i>, incluida la base de datos de contraseñas del dominio.</p>`,
+  q:'¿Cuál es la contraseña actual de svc_backup?'},
+ {id:'R9', t:'El panel escondido', s:'Lo que cuenta robots.txt',
+  body:`<p>Con la cuenta <b>svc_web</b> entráis en la intranet como un usuario más. El panel desde el que se administra el servidor está «escondido»: ningún enlace lleva hasta él.</p>
+  <p>Casi todas las webs publican un fichero llamado <span class="mono">robots.txt</span>, que dice a los buscadores qué páginas <b>no</b> deben mostrar… y, de paso, se lo dice a cualquiera que lo lea.</p>
+  <p>Abrid la intranet y añadid <span class="mono">robots.txt</span> al final de la dirección. Después visitad las rutas que aparecen hasta dar con el panel.</p>
+  <p class="openext"><a class="btn" href="/intranet/" target="_blank" rel="noopener">Abrir la intranet ↗</a><span>Se abre en otra pestaña.</span></p>
+  <p>Esconder algo en lugar de protegerlo se llama <b>seguridad por oscuridad</b>. En ese panel, la cuenta svc_web figura como administradora del servidor: Pablo la usó para montarlo y nunca le quitó el permiso.</p>`,
+  q:'¿Qué ruta lleva al panel de administración del servidor?'},
+ {id:'R10', t:'Permisos heredados', s:'Grupos dentro de grupos',
+  body:`<p>Nadie le dio a Marta permiso directo sobre la cuenta de Ana. Pero en una empresa los permisos se dan a <b>grupos</b>, los grupos pueden estar <b>dentro de otros grupos</b>, y al final nadie sabe quién puede hacer qué. Con la cuenta de Marta habéis consultado el directorio.</p>
+  <div class="two">
+   <div><div class="phaseTitle">Permisos sobre la cuenta ana.garcia</div>
+    <table class="t"><tr><th>Quién (identificador)</th><th>Permiso</th></tr>
+     <tr><td class="mono">S-1-5-21-77-512</td><td>Control total</td></tr>
+     <tr><td class="mono">S-1-5-21-77-1109</td><td>Leer datos</td></tr>
+     <tr><td class="mono">S-1-5-21-77-1131</td><td>Leer datos</td></tr>
+     <tr><td class="mono">S-1-5-21-77-1147</td><td><b>Restablecer contraseña</b></td></tr>
+     <tr><td class="mono">S-1-5-21-77-1152</td><td>Leer datos</td></tr>
+     <tr><td class="mono">S-1-5-21-77-1158</td><td><b>Restablecer contraseña</b></td></tr>
+    </table></div>
+   <div><div class="phaseTitle">Grupos del dominio</div>
+    <table class="t"><tr><th>Id.</th><th>Grupo</th><th>Miembros</th></tr>
+     <tr><td class="mono">…-512</td><td>Domain Admins</td><td>ana.garcia</td></tr>
+     <tr><td class="mono">…-1109</td><td>Empleados</td><td>grupos Ventas, Recursos Humanos y Soporte IT</td></tr>
+     <tr><td class="mono">…-1131</td><td>Recursos Humanos</td><td>marta.lopez</td></tr>
+     <tr><td class="mono">…-1140</td><td>Selección de Personal</td><td>grupo Recursos Humanos</td></tr>
+     <tr><td class="mono">…-1147</td><td>Gestión de Altas</td><td>grupo Selección de Personal</td></tr>
+     <tr><td class="mono">…-1152</td><td>Ventas</td><td>jorge.ruiz</td></tr>
+     <tr><td class="mono">…-1158</td><td>Administración de Cuentas</td><td>grupo Domain Admins</td></tr>
+    </table></div>
+  </div>
+  <p>Para usar el permiso tenéis que saber <b>de qué grupo le llega a Marta</b>.</p>`,
+  q:'¿A través de qué grupo puede Marta restablecer la contraseña de Ana?'},
+ {id:'R11', t:'Procesos en marcha', s:'Quién ejecuta qué en el servidor',
+  body:`<p>Como administradores de SRV-WEB podéis ver todos los programas en marcha y <b>quién los ha lanzado</b>. Si alguno pertenece a Ana, podéis «tomar prestada» su identidad copiando el <b>token</b> de ese proceso. Solo necesitáis su número de proceso (PID).</p>
+  <pre>C:\\&gt; tasklist /v
+NOMBRE             PID   USUARIO
+System               4   NT AUTHORITY\\SYSTEM
+svchost.exe        812   NT AUTHORITY\\SYSTEM
+w3wp.exe          2360   CERVANTES\\svc_web
+sqlservr.exe      3104   CERVANTES\\svc_sql
+explorer.exe      4412   CERVANTES\\ana.gil
+mmc.exe           5128   CERVANTES\\ana.garcia
+notepad.exe       5340   CERVANTES\\pablo.web
+cmd.exe           6012   CERVANTES\\svc_web</pre>`,
+  q:'¿Cuál es el PID del proceso de Ana, la administradora del dominio?'},
+ {id:'R12', t:'La copia buena', s:'Dónde viven todas las contraseñas',
+  body:`<p>Con <b>svc_backup</b> entráis en el almacén de copias de seguridad. Todas las contraseñas del dominio están en un fichero llamado <span class="mono">ntds.dit</span>, pero está cifrado: solo se puede abrir si además tenéis el fichero <span class="mono">SYSTEM</span> <b>de la misma copia</b>, que guarda la llave.</p>
+  <pre>\\\\SRV-BACKUP\\copias
+CARPETA     CONTENIDO
+20261108\\   Compartido.zip   ntds.dit   SYSTEM
+20261109\\   Compartido.zip              SYSTEM
+20261110\\   Compartido.zip   ntds.dit   SYSTEM
+20261111\\   Compartido.zip   ntds.dit
+20261112\\   Compartido.zip              SYSTEM</pre>
+  <p>Las carpetas se llaman como la fecha de la copia (año, mes, día). Ana cambia de contraseña a menudo, así que os interesa la copia <b>más reciente</b> que sirva.</p>`,
+  q:'¿De qué carpeta sacáis las contraseñas?'},
+ {id:'R13', t:'El puesto de Pablo', s:'Seguridad física: lo que está a la vista',
+  body:`<p>Desde recepción se ve el puesto de Pablo, el de sistemas, que ha bajado a por un café. Le habéis hecho una foto con el móvil. Pablo acaba de cambiar su contraseña y no se fía de su memoria.</p>
+  <div class="zoombox"><div class="zv" id="x7View"><img id="x7Img" src="/puesto-pablo.jpg?v=2" alt="Foto del puesto de trabajo de Pablo" draggable="false"></div>
+   <label>Zoom <input type="range" id="x7Z" min="100" max="600" step="10" value="100"></label>
+   <div class="dim" style="font-size:var(--t-small)">Arrastrad la foto para moveros por ella. También podéis usar la rueda del ratón.</div></div>`,
+  q:'¿Cuál es la contraseña nueva de Pablo?'},
+ {id:'R14', t:'Mis avisos', s:'Control de acceso roto en la intranet',
+  body:`<p>Con la cuenta <b>svc_web</b> entráis en la intranet. En «Mis avisos» os sale el vuestro, el número 318. Los avisos están numerados, y la intranet <b>no comprueba si el aviso que pedís es vuestro</b>: se fía del número que le llega en la dirección.</p>
+  <p>Cambiad el número en la barra de direcciones de esta intranet simulada y pulsad Ir. (Hacer esto en una web real sin permiso es delito; aquí tenéis el permiso de Cervantes Logística).</p>
+  <div class="fakeweb"><form class="fbar" id="x1Form"><span class="dim">intranet.cervantes-logistica.es/avisos?id=</span><input id="x1Id" value="318" inputmode="numeric" autocomplete="off" aria-label="Número de aviso"><button class="btn">Ir</button></form><div class="fpage" id="x1Page"><span class="dim">Cargando…</span></div></div>`,
+  q:'¿Cuál es la contraseña provisional de Jorge?'},
+ // ---- retos extra: no son flechas del grafo
+ {id:'X8', x:1, t:'El portal de clientes', s:'Cambiar la dirección, como en la charla',
+  body:`<p>Cervantes Logística tiene un portal para que sus clientes sigan sus envíos. Os habéis registrado como clientes y estáis viendo vuestro envío. Fijaos en la dirección: dice qué envío veis y qué <b>rol</b> tenéis.</p>
+  <p>Editad la dirección y pulsad Ir. (Hacer esto en una web real sin permiso es delito; aquí tenéis el permiso de Cervantes Logística).</p>
+  <div class="fakeweb"><form class="fbar" id="x8Form"><span class="dim">https://</span><input id="x8Url" class="wide" value="clientes.cervantes-logistica.es/envio?id=50213&amp;rol=cliente" autocomplete="off" spellcheck="false" aria-label="Dirección"><button class="btn">Ir</button></form><div class="fpage" id="x8Page"><span class="dim">Cargando…</span></div></div>`,
+  q:'¿Cuál es el código de verificación del panel de administración?'},
+ {id:'X2', x:1, t:'El botón de verificar', s:'Phishing: leer una dirección',
+  body:`<p>Ahora sois el equipo azul. Juan recibió este correo antes de que empezara todo. Antes de pulsar un botón hay que mirar adónde lleva: <b>pasad el ratón por encima del botón</b> y mirad la barra de abajo, donde el navegador enseña la dirección real.</p>
+  <div class="fakemail"><div><b>De:</b> Soporte IT &lt;soporte@cervantes-logistica.es&gt;</div><div><b>Asunto:</b> Tu cuenta se bloqueará HOY</div><p>Hola, Juan: hemos detectado un acceso extraño. Verifica tu contraseña antes de las 14:00.</p><span class="fakebtn" tabindex="0">Verificar ahora</span><div class="status">https://cervantes-logistica.es.verificacion-cuentas.net/acceso</div></div>`,
+  q:'¿A qué dominio os llevaría de verdad ese botón?'},
+ {id:'X3', x:1, t:'La contraseña nueva de Ana', s:'Contraseñas y combinatoria',
+  body:`<p>Tras vuestra auditoría, Ana va a cambiar su contraseña. Un ordenador de ataque prueba <b>10.000 millones</b> de contraseñas por segundo.</p>
+  <table class="t"><tr><th>Contraseña</th><th>Combinaciones</th><th>Tiempo en romperla</th></tr>
+   <tr><td>8 letras minúsculas</td><td class="mono">26<sup>8</sup> ≈ 209.000 millones</td><td>unos 21 segundos</td></tr>
+   <tr><td>10 letras minúsculas</td><td class="mono">26<sup>10</sup> = ?</td><td>?</td></tr></table>
+  <p>Cada letra puede ser cualquiera de las 26 del alfabeto (sin la ñ).</p>`,
+  q:'¿Cuántas veces más combinaciones tiene una contraseña de 10 letras minúsculas que una de 8?'},
+ {id:'X4', x:1, t:'El fondo de pantalla', s:'Esteganografía: esconder en una imagen',
+  body:`<p>El fondo de pantalla del PC de recepción es una foto casi negra de un muelle de carga. Raúl dice que ahí «guarda cosas donde nadie mira». Esconder información dentro de una imagen se llama <b>esteganografía</b>. Usad los controles de la imagen.</p>
+  <div class="stego"><canvas id="x4Canvas" width="546" height="140" aria-label="Fondo de pantalla casi negro"></canvas>
+   <label>Brillo <input type="range" id="x4B" min="100" max="1200" value="100"></label>
+   <label>Contraste <input type="range" id="x4C" min="100" max="1000" value="100"></label></div>`,
+  q:'¿Qué contraseña esconde el fondo de pantalla?'},
+ {id:'X5', x:1, t:'Capas', s:'Búsqueda en anchura sobre el mapa',
+  body:`<p>BloodHound explora el grafo <b>por capas</b>, como visteis en la charla: primero todo lo que está a 1 salto, luego a 2…</p>
+  <p>Mirad el grafo de Cervantes. Siguiendo el sentido de las flechas, y <b>sin contar a Juan</b>, ¿a cuántos nodos se puede llegar desde Juan en <b>2 saltos como máximo</b>?</p>`,
+  q:'¿Cuántos nodos? (un número)'},
+ {id:'X6', x:1, t:'Las alertas del equipo azul', s:'Lo que ve el defensor',
+  body:`<p>Ahora estáis en el centro de seguridad de Cervantes. Este es el registro de alertas de hoy. Cada alerta la provocó una flecha del grafo.</p>
+  <table class="t"><tr><th>Hora</th><th>Gravedad</th><th>Alerta</th></tr>
+   <tr><td class="mono">09:12</td><td>baja</td><td>Inicio de sesión de juan.perez en PC-RECEPCION</td></tr>
+   <tr><td class="mono">09:14</td><td>baja</td><td>Lectura de copia_nocturna.bat en SRV-FICHEROS</td></tr>
+   <tr><td class="mono">09:17</td><td>media</td><td>Inicio de sesión de jorge.ruiz desde un equipo nuevo</td></tr>
+   <tr><td class="mono">09:21</td><td><b>ALTA</b></td><td>Contraseña de ana.garcia restablecida por marta.lopez</td></tr>
+   <tr><td class="mono">09:24</td><td>baja</td><td>Consulta del directorio por svc_web</td></tr>
+   <tr><td class="mono">09:26</td><td>media</td><td>Acceso a \\\\SRV-BACKUP\\copias por svc_backup</td></tr></table>`,
+  q:'La alerta más grave la provocó una flecha del grafo. ¿Cuál es su nodo de destino?'},
+];
+const stars=d=>'<span class="stars">'+'★'.repeat(d||0)+'</span>';
+
+/* ------------------------------------------------------------------ API */
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const TK='grafos-token';
+let token=null; try{token=localStorage.getItem(TK);}catch(e){}
+async function api(path,data){
+  const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:data?JSON.stringify(data):undefined});
+  let j={};try{j=await r.json();}catch(e){}
+  if(r.status===401&&path!=='login'){logout();throw new Error(j.error||'Sesión caducada');}
+  if(!r.ok) throw new Error(j.error||'Error de conexión');
+  return j;
+}
+function logout(){token=null;try{localStorage.removeItem(TK);}catch(e){} showScreen('login');}
+
+/* ------------------------------------------------------------------ estado local */
+let M=null;            // última respuesta de /api/me
+let route=[START];     // ruta en construcción
+let cut=[];            // aristas elegidas en la defensa
+let alive=null;        // camino superviviente tras una defensa fallida
+let lastNew=[];        // aristas recién reveladas (se pintan en azul)
+let hl='hops';         // idea del repaso resaltada en el grafo (fase 4)
+let seenPhase=null, pollTimer=null, curCh=null, msgRoute=null, msgDef=null;
+
+let curScreen=null;
+function showScreen(id){
+  curScreen=id;
+  document.body.classList.toggle('app',id==='game');
+  ['login','naming','waiting','game'].forEach(s=>$(s).classList.toggle('hidden',s!==id));
+  $('chPage').classList.add('hidden');
+  const inGame=id==='game'||id==='waiting';
+  ['hTeam','hPhase','hScore','hRank','hClock'].forEach(i=>$(i).classList.toggle('hidden',!inGame));
+}
+
+async function refresh(){
+  let m; try{ m=await api('me'); }catch(e){ $('conn').classList.remove('hidden'); return; }
+  $('conn').classList.add('hidden');
+  const first=!M; const phaseChanged=seenPhase!==null&&m.game.phase!==seenPhase;
+  M=m; M.clientOffset=Date.now()-m.game.serverNow;
+  if(m.team.name===m.team.username){ showScreen('naming'); return; }
+  if(m.game.phase===0){ showScreen('waiting'); seenPhase=0; header(); return; }
+  const enter=curScreen!=='game'; if(enter) showScreen('game');
+  if(phaseChanged){ if(!$('chPage').classList.contains('hidden')) backToGraph(); route=[START]; cut=[]; alive=null; lastNew=[]; msgRoute=null; msgDef=null; phaseIntro(m.game.phase); }
+  else if(first && m.game.phase===4) showTab('ruta');
+  seenPhase=m.game.phase;
+  $('paused').classList.toggle('hidden',!m.game.paused);
+  render();
+  if(enter&&!phaseChanged) routeHash();   // enlace directo a un reto (#/reto/R3)
+}
+function startPolling(){ if(pollTimer) clearInterval(pollTimer); refresh(); pollTimer=setInterval(refresh,3000); }
+
+/* ------------------------------------------------------------------ cabecera y reloj */
+function header(){
+  const g=M.game;
+  $('hTeam').innerHTML='Pareja <b>'+esc(M.team.name)+'</b>';
+  $('hPhase').innerHTML='Fase <b>'+g.phaseName.replace(/^Fase /,'')+(g.paused?' · en pausa':'')+'</b>';
+  $('hScore').innerHTML='Puntos <b>'+M.progress.score+'</b>';
+  $('hRank').innerHTML='Puesto <b>'+M.rank+'/'+M.teams+'</b>';
+}
+function tickClock(){
+  if(!M||!M.game.durationMs||M.game.phase<1||M.game.phase>3){$('hClock').innerHTML='Tiempo <b>--:--</b>';return;}
+  const g=M.game; const el=g.paused?g.elapsedMs:g.elapsedMs+(Date.now()-M.clientOffset-g.serverNow);
+  const left=Math.max(0,(g.durationMs-el)/1000);
+  $('hClock').innerHTML='Tiempo <b>'+String(Math.floor(left/60)).padStart(2,'0')+':'+String(Math.floor(left%60)).padStart(2,'0')+'</b>';
+  $('hClock').classList.toggle('low',left<=120);
+}
+setInterval(tickClock,500);
+
+/* ------------------------------------------------------------------ render */
+function edgeBetween(a,b){return M.edges.find(e=>e.f===a&&e.t===b);}
+function edgeOf(ch){return M.edges.find(e=>e.r===ch);}
+// nodos que controla la pareja: alcanzables desde Juan por flechas explotadas
+function ownedSet(){const seen=new Set([START]),q=[START];while(q.length){const u=q.shift();for(const e of M.edges)if(e.ok&&e.f===u&&!seen.has(e.t)){seen.add(e.t);q.push(e.t);}}return seen;}
+function edgeState(e,own){return e.ok?'done':(own.has(e.f)?'avail':'locked');}
+
+function render(){
+  header(); tickClock();
+  $('legCost').classList.toggle('hidden', M.game.phase<2);
+  $('legAtk').classList.toggle('hidden', M.game.phase>=3);
+  $('graphHint').innerHTML = M.game.phase===3 ? '<b>Defensa:</b> haced clic en las flechas que queréis eliminar.' : M.game.phase>=4 ? 'Pulsad cada idea del <b>repaso</b> para verla en el grafo.' : 'Clic en una <b>flecha</b>: atacarla. Clic en los <b>nodos</b>: construir la ruta.';
+  drawGraph(); drawRetos(); drawRuta(); drawPuntos();
+}
+
+function drawGraph(){
+  const svg=$('graph'); const ph=M.game.phase;
+  const routeEdges=new Set();
+  if(ph<3) for(let i=0;i<route.length-1;i++){const e=edgeBetween(route[i],route[i+1]); if(e) routeEdges.add(e.id);}
+  const D4=ph>=4&&M.debrief?M.debrief:null;
+  if(D4&&hl!=='cut') for(const id of D4[hl]) routeEdges.add(id);
+  const aliveSet=new Set(alive||[]); const cutSel = ph===3 ? (M.progress.def? (M.progress.cut||[]) : cut) : (D4&&hl==='cut'?D4.cut:[]);
+  let h=`<defs>
+   <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f8f8f"/></marker>
+   <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dafa9c"/></marker>
+   <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b5e"/></marker>
+   <marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffffff"/></marker>
+   <marker id="arD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffffff"/></marker>
+   <marker id="arL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5e5e5e"/></marker>
+   <marker id="arG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dafa9c"/></marker>
+  </defs><g class="${ph===3&&!M.progress.def?'def':(ph<3?'atk':'')}">`;
+  const own=ownedSet();
+  const R=28;
+  for(const e of M.edges){
+    const a=NODES[e.f],b=NODES[e.t];const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+    const x1=a.x+ux*R,y1=a.y+uy*R,x2=b.x-ux*(R+4),y2=b.y-uy*(R+4);
+    const forbid = ph===3 && e.f===START;
+    let cls='edge', mk='ar', label=e.l;
+    if(ph<3){ const st=edgeState(e,own); cls+=' '+st; mk={done:'arD',avail:'arB',locked:'arL'}[st]; }
+    if(routeEdges.has(e.id)){cls+=' path';mk='arA';}
+    if(cutSel.includes(e.id)){cls+=' cut';mk='arR';}
+    else if(aliveSet.has(e.id)){cls+=' alive';mk='arR';}
+    if(forbid) cls+=' forbid';
+    if(lastNew.includes(e.id) && !routeEdges.has(e.id) && ph<3){cls+=' new';mk='arG';}
+    let px=-uy,py=ux; if(py<0||(py===0&&px<0)){px=-px;py=-py;}
+    const mx=(x1+x2)/2,my=(y1+y2)/2, lx=x1+(x2-x1)*.58-px*11, ly=y1+(y2-y1)*.58-py*11;
+    let ang=Math.atan2(dy,dx)*180/Math.PI; if(ang>90)ang-=180; if(ang<-90)ang+=180;
+    h+=`<g class="${cls}" data-e="${e.id}">
+      <line class="vis" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#${mk})"/>
+      <line class="hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+      <text class="elabel" x="${lx}" y="${ly}" text-anchor="middle" transform="rotate(${ang} ${lx} ${ly})">${label}</text>`;
+    if(ph<3&&!e.ok) h+=`<text class="estar" x="${x1+(x2-x1)*.36}" y="${y1+(y2-y1)*.36}">${'★'.repeat(e.d||0)}</text>`;
+    if(e.c!==undefined){const cx=mx+px*13,cy=my+py*13;h+=`<g class="cost"><circle cx="${cx}" cy="${cy}" r="11"/><text x="${cx}" y="${cy}">${e.c}</text></g>`;}
+    h+='</g>';
+  }
+  for(const k in NODES){
+    const n=NODES[k];let cls='node';if(k===START)cls+=' start';if(k===TARGET)cls+=' target';
+    if(own.has(k))cls+=' owned';
+    if(ph<3 && route.includes(k)&&k!==START)cls+=' inroute';
+    h+=`<g class="${cls}" data-n="${k}"><circle class="ring" cx="${n.x}" cy="${n.y}" r="${R+6}"/><circle class="b" cx="${n.x}" cy="${n.y}" r="${R}"/>
+      <g class="gl" transform="translate(${n.x-12} ${n.y-12})">${IC[n.k]}</g>
+      <text class="nl" x="${n.x}" y="${n.y+R+21}">${n.l}</text><text class="ns" x="${n.x}" y="${n.y+R+37}">${n.s}</text></g>`;
+  }
+  svg.innerHTML=h+'</g>';
+  svg.querySelectorAll('.node').forEach(g=>g.addEventListener('click',()=>clickNode(g.dataset.n)));
+  svg.querySelectorAll('.edge').forEach(g=>g.addEventListener('click',()=>clickEdge(g.dataset.e)));
+}
+
+function extraItem(x){
+  const st=x.ok?'done':(x.open?'avail':'locked');
+  return `<button class="ch ${st}" data-c="${x.id}"><span class="ico">${st==='locked'?icon('lock'):x.id}</span><span><div class="t">${esc(x.t)} ${stars(x.d)}</div><div class="s">Reto extra${x.req?' · necesita '+NODES[x.req].l:''}</div></span><span class="st">${x.ok?'resuelto':'+'+x.pts}</span></button>`;
+}
+function extrasHtml(){
+  const xs=(M.extras||[]).filter(x=>x.ph.includes(M.game.phase)); if(!xs.length) return '';
+  return `<div class="phaseTitle">Retos extra</div><div class="note" style="margin-bottom:var(--s-3)">No son flechas del grafo, pero suman puntos. Están disponibles en esta fase.</div>`+xs.map(extraItem).join('');
+}
+function drawRetos(){
+  const ph=M.game.phase; let h='';
+  if(ph>=3){
+    h=`<div class="note">${ph===3?'En la fase 3 ya no se atacan flechas. Id a la pestaña <b>Ruta</b> para defender la empresa. Mientras, tenéis estos retos de defensa:':'La partida ha terminado. La clasificación está en la pantalla del aula'}</div>`+(ph===3?extrasHtml():'');
+  } else {
+    const own=ownedSet(), g={avail:[],locked:[],done:[]};
+    for(const c of CH){const e=edgeOf(c.id); if(e) g[edgeState(e,own)].push([c,e]);}
+    const item=(c,e,st)=>`<button class="ch ${st}" data-c="${c.id}"><span class="ico">${st==='locked'?icon('lock'):c.id}</span><span><div class="t">${c.t} ${stars(e.d)}</div><div class="s">${NODES[e.f].l} → ${NODES[e.t].l}</div></span><span class="st">${st==='done'?'explotada':'+'+e.pts}</span></button>`;
+    h+=`<div class="note">Cada flecha del grafo es un salto, y casi todas tienen su reto. <b>No hace falta resolverlos todos:</b> elegid un camino y explotad sus flechas. Más estrellas, más difícil y más puntos</div>`;
+    const sec=(t,k)=>{ if(g[k].length) h+=`<div class="phaseTitle">${t}</div>`+g[k].map(([c,e])=>item(c,e,k)).join(''); };
+    sec('Podéis atacar ahora','avail'); sec('Flechas explotadas','done'); sec('Bloqueadas, aún no controláis su origen','locked');
+    h+=extrasHtml();
+  }
+  $('tab-retos').innerHTML=h;
+  $('tab-retos').querySelectorAll('.ch').forEach(b=>b.addEventListener('click',()=>openCh(b.dataset.c)));
+}
+
+function routeInfo(){let hops=0,cost=0,pend=0;for(let i=0;i<route.length-1;i++){const e=edgeBetween(route[i],route[i+1]);hops++;cost+=e&&e.c?e.c:0;if(e&&!e.ok)pend++;}return {hops,cost,pend,complete:route[route.length-1]===TARGET};}
+function routeHtml(){return route.map((k,i)=>{const e=i?edgeBetween(route[i-1],k):null;const p=e&&!e.ok;return (i?`<span class="arr ${p?'pend':''}" title="${p?'flecha sin explotar':''}">→</span>`:'')+`<span class="n ${p?'pend':''}">${NODES[k].l}</span>`;}).join('');}
+
+function drawRuta(){
+  const ph=M.game.phase, P=M.progress; let h='';
+  if(ph<3){
+    const ri=routeInfo(), ready=ri.complete&&!M.game.paused;
+    const pendTxt=ri.pend?`<div class="fb bad">${ri.pend===1?'Una flecha':ri.pend+' flechas'} de esta ruta aún sin explotar (en rojo).</div>`:'';
+    if(ph===1){
+      h+=`<div class="note">Construid una ruta desde <b>Juan</b> hasta <b>Domain Admins</b> haciendo clic en los nodos del grafo, en orden. La fase 1 tiene dos partes:</div>
+        <div class="note ${P.plan?'ok':'warn'}"><b>1. Pensar (+${M.pts.plan}).</b> ¿Cuál es la ruta con <b>menos saltos</b>? Marcadla y pulsad «Es la más corta». No hace falta haberla explotado.${P.plan?`<br>Hecho: ${P.planHops} saltos, ninguna ruta es más corta.`:''}</div>
+        <div class="note ${P.r1?'ok':'warn'}"><b>2. Atacar (+${M.pts.r1}).</b> Explotad una ruta completa, <b>la que os resulte más fácil</b>, aunque tenga más saltos, y declaradla.${P.r1?`<br>Hecho: ruta explotada de ${P.r1hops} saltos.`:''}</div>`;
+    } else {
+      h+=`<div class="note ${P.dij?'ok':'warn'}"><b>Encuentra el camino más corto (+${M.pts.dij}).</b> ${P.dij?'Resuelto.':P.dijLeft<=0?'Sin intentos.':`Un grafo aparte donde no vale mirar a ojo. ${P.dijLeft} ${P.dijLeft===1?'intento':'intentos'}.`} <button class="link" id="dijOpen">${P.dij||P.dijLeft<=0?'Ver el reto':'Abrir el reto'}</button></div>`;
+      h+=`<div class="note warn">Ahora cada paso tiene un <b>ruido</b>: lo que llama la atención del equipo de seguridad. Sumad el ruido de cada paso.<br><b>Objetivo de la fase 2:</b> la ruta con <b>menos ruido total</b>, aunque tenga más saltos. Solo se puede declarar si todas sus flechas están explotadas.</div>`;
+    }
+    h+=`<div class="route">${routeHtml()}</div>
+      <div class="stats"><div class="stat"><div class="k">Saltos</div><div class="v">${ri.hops}</div></div>${ph>=2?`<div class="stat"><div class="k">Ruido total</div><div class="v">${ri.cost}</div></div>`:''}</div>
+      ${pendTxt}
+      <div class="row"><button class="btn" id="undo">Deshacer paso</button><button class="btn" id="clear">Borrar ruta</button>
+      ${ph===1?`<button class="btn ${P.plan?'':'red'}" id="plan" ${ready&&!P.plan?'':'disabled'}>Es la más corta</button>`:''}
+      <button class="btn ${ph===1&&!P.plan?'':'red'}" id="declare" ${ready&&!ri.pend?'':'disabled'}>Declarar ruta explotada</button></div>
+      <div class="fb ${msgRoute?(msgRoute.ok?'ok':'bad'):''}" id="rFb">${msgRoute?esc(msgRoute.t):''}</div>`;
+    if(ph===2 && P.r2cost!==null) h+=`<div class="note ok">Vuestra mejor ruta declarada: <b>ruido ${P.r2cost}</b> (+${P.r2} puntos).</div>`;
+  } else if(ph===3){
+    if(P.def){
+      h+=`<div class="note ok"><b>Empresa protegida.</b> Habéis cortado todos los caminos (+${P.def} puntos).<br>Casi todos pasaban por Ana: en BloodHound eso se llama un <b>punto de estrangulamiento</b>.</div>`;
+    } else {
+      h+=`<div class="note"><b>Cambio de bando.</b> Ahora sois el <b>equipo azul</b>. La empresa os deja <b>eliminar 2 flechas</b> (quitar un permiso, cerrar una sesión, cambiar una contraseña…).<br>Objetivo: que <b>ningún camino</b> lleve desde Juan hasta Domain Admins.<br><span class="dim">Las flechas que salen de Juan no se pueden quitar: no sabéis por dónde entrará el próximo atacante.</span></div>
+      <div class="route">${cut.length?cut.map(id=>{const e=M.edges.find(x=>x.id===id);return `<span class="n">${NODES[e.f].l} → ${NODES[e.t].l}</span>`}).join(''):'<span class="empty">Haced clic en las flechas del grafo para elegirlas</span>'}</div>
+      <div class="row"><button class="btn" id="cutClear">Borrar selección</button><button class="btn green" id="cutCheck" ${cut.length===2&&!M.game.paused?'':'disabled'}>Comprobar defensa</button></div>
+      <div class="fb ${msgDef?(msgDef.ok?'ok':'bad'):''}" id="dFb">${msgDef?esc(msgDef.t):''}</div>`;
+    }
+  } else {
+    h+=`<div class="note final"><div>Puntuación final de <b>${esc(M.team.name)}</b></div><div class="v">${P.score}</div><div>Puesto ${M.rank} de ${M.teams}</div></div>
+      <div class="phaseTitle">Repaso: lo que habéis usado sin daros cuenta</div>
+      ${[['hops','',`Fase 1 · menos saltos`,`<b>Búsqueda en anchura (BFS).</b> Juan → Marta → Ana → Domain Admins: 3 saltos.`,`Se exploran primero los nodos a 1 salto, luego a 2… El primer camino que llega al objetivo es el más corto. Es lo primero que calcula BloodHound.`],
+         ['quiet','',`Fase 2 · menos ruido`,`<b>Grafos con pesos.</b> Por recepción, Raúl, Soporte IT, SRV-FICHEROS y svc_backup: 6 saltos, ruido 8.`,`Cuando cada flecha tiene un peso, el camino más corto deja de ser el de menos saltos: el de 3 saltos hace ruido 12. En la fase 1 el peso era la dificultad de los retos.`],
+         ['cut','cutl',`Fase 3 · defensa`,`<b>Corte mínimo.</b> Quitar Ana → Domain Admins y svc_backup → Domain Admins.`,`A Ana llegan tres caminos y sale uno: es un punto de estrangulamiento. Cortando ahí se protege más con menos cambios. Otra opción válida: Ana → DA y cualquier flecha de la cadena de svc_backup.`]]
+        .map(([k,c,t,a,b])=>`<button class="lesson ${c} ${hl===k?'on':''}" data-hl="${k}"><span class="k">${t}</span>${a}<small>${b}</small></button>`).join('')}
+      <p class="quote">«Los defensores piensan en listas. Los atacantes piensan en grafos. Mientras sea así, ganarán los atacantes.»</p>
+      <div class="dim">John Lambert, Microsoft (2015)</div>`;
+  }
+  $('tab-ruta').innerHTML=h;
+  const on=(id,fn)=>{const el=$(id);if(el)el.addEventListener('click',fn);};
+  on('undo',()=>{if(route.length>1){route.pop();msgRoute=null;render();}});
+  on('clear',()=>{route=[START];msgRoute=null;render();});
+  on('declare',declareRoute);
+  on('plan',declarePlan);
+  on('dijOpen',openDij);
+  $('tab-ruta').querySelectorAll('[data-hl]').forEach(b=>b.addEventListener('click',()=>{hl=b.dataset.hl;render();}));
+  on('cutClear',()=>{cut=[];alive=null;msgDef=null;render();});
+  on('cutCheck',checkDefense);
+}
+
+function drawPuntos(){
+  const P=M.progress, pts=M.pts, rows=[];
+  for(const c of CH) if(P.solved[c.id]){const e=c.x?(M.extras||[]).find(x=>x.id===c.id):edgeOf(c.id); if(!e) continue; rows.push(['<span class="mono" style="color:var(--muted)">'+c.id+'</span> '+c.t+(c.x?' (extra)':'')+' '+stars(e.d), (P.granted&&P.granted[c.id])?'0 (abierta por el profesor)':(e.pts-(P.hints[c.id]?pts.hint:0))+(P.hints[c.id]?' (con pista)':'')]);}
+  if(P.plan) rows.push(['Fase 1: ruta más corta identificada ('+P.planHops+' saltos)',P.plan]);
+  if(P.r1) rows.push(['Fase 1: ruta explotada ('+P.r1hops+' saltos)',P.r1]);
+  if(P.dij) rows.push(['Fase 2: encuentra el camino más corto',P.dij]);
+  if(P.r2) rows.push(['Ruta fase 2 (ruido '+P.r2cost+')',P.r2]);
+  if(P.def) rows.push(['Defensa',P.def]);
+  $('tab-puntos').innerHTML=`<div class="stats"><div class="stat"><div class="k">Total</div><div class="v">${P.score}</div></div><div class="stat"><div class="k">Posición</div><div class="v">${M.rank}<small> de ${M.teams}</small></div></div></div>
+   <table class="t">${rows.map(r=>`<tr><td>${r[0]}</td><td class="mono" style="text-align:right">${r[1]}</td></tr>`).join('')||'<tr><td style="color:var(--muted)">Aún no hay puntos</td></tr>'}</table>
+   <div class="note" style="margin-top:24px;border:0;font-size:14px;color:var(--muted)">Retos: ★ ${pts.reto[1]}, ★★ ${pts.reto[2]}, ★★★ ${pts.reto[3]} puntos (−${pts.hint} si usáis la pista). Fase 1: identificar la ruta más corta ${pts.plan} y explotar una ruta cualquiera ${pts.r1}. Ruta más silenciosa de la fase 2: ${pts.r2best}. Encuentra el camino más corto: ${pts.dij}. Defensa: ${pts.def}. Los retos extra puntúan por estrellas, como los demás.</div>
+   <div style="margin-top:24px"><button class="btn" id="logoutBtn">Cerrar sesión</button></div>`;
+  $('logoutBtn').addEventListener('click',()=>{if(pollTimer)clearInterval(pollTimer);M=null;seenPhase=null;logout();});
+}
+
+function showTab(t){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  ['retos','ruta','puntos'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+}
+
+/* ------------------------------------------------------------------ interacción */
+function clickNode(k){
+  if(M.game.phase>=3) return;
+  showTab('ruta');
+  const last=route[route.length-1];
+  const say=t=>{msgRoute={ok:false,t};render();};
+  if(last===TARGET) return say('La ruta ya llega al objetivo. Declaradla o deshaced pasos.');
+  if(k===last) return;
+  if(route.includes(k)) return say('Ese nodo ya está en la ruta.');
+  const eb=edgeBetween(last,k);
+  if(!eb) return say(`No hay ninguna flecha de ${NODES[last].l} a ${NODES[k].l}.`);
+  route.push(k); msgRoute=null; render();
+}
+async function declareRoute(){
+  try{ const r=await api('route',{path:route}); msgRoute={ok:r.best,t:r.msg}; }
+  catch(e){ msgRoute={ok:false,t:e.message}; }
+  await refresh();
+}
+async function declarePlan(){
+  try{ const r=await api('plan',{path:route}); msgRoute={ok:r.best,t:r.msg}; }
+  catch(e){ msgRoute={ok:false,t:e.message}; }
+  await refresh();
+}
+function clickEdge(id){
+  const e=M.edges.find(x=>x.id===id);
+  if(M.game.phase<3){ if(e.r) openCh(e.r); else { msgRoute={ok:true,t:`La flecha ${NODES[e.f].l} → ${NODES[e.t].l} es gratis: no necesita reto.`}; showTab('ruta'); render(); } return; }
+  if(M.game.phase!==3||M.progress.def) return;
+  if(e.f===START){msgDef={ok:false,t:'Las flechas que salen de Juan no se pueden eliminar.'};render();return;}
+  alive=null; msgDef=null;
+  if(cut.includes(id)) cut=cut.filter(x=>x!==id);
+  else { if(cut.length>=2){msgDef={ok:false,t:'Solo podéis eliminar 2 flechas. Quitad una antes.'};render();return;} cut.push(id); }
+  showTab('ruta'); render();
+}
+async function checkDefense(){
+  try{ const r=await api('defense',{cut}); alive=r.ok?null:r.alive; msgDef=r.ok?null:{ok:false,t:'Todavía queda un camino, en rojo en el grafo. Probad otra combinación'}; }
+  catch(e){ msgDef={ok:false,t:e.message}; }
+  await refresh();
+}
+
+/* ------------------------------------------------------------------ reto «Encuentra el camino más corto» (fase 2) */
+// Grafo aparte, con varias trampas: la ruta de menos saltos y la «voraz» no son las más silenciosas.
+const DJ_N={S:{x:60,y:205,l:'Wi-Fi invitados'},A:{x:170,y:70,l:'Impresora'},B:{x:250,y:175,l:'PC-ALMACEN'},C:{x:440,y:280,l:'Cámara IP'},
+  D:{x:440,y:150,l:'SRV-NOMINAS'},E:{x:320,y:50,l:'Tablet'},F:{x:460,y:45,l:'Router'},T:{x:590,y:160,l:'Clientes'}};
+const DJ_E=[['S','A',2],['S','B',6],['S','C',8],['A','B',3],['A','E',1],['E','F',6],['F','T',3],['B','D',2],['B','C',1],['C','T',6],['D','T',4]];
+function djSvg(){
+  const R=20; let h=`<svg class="dj" viewBox="0 0 640 320" role="img" aria-label="Grafo de la red de la sede de Guadalajara"><defs><marker id="djA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8f8f8f"/></marker></defs>`;
+  for(const [f,t,w] of DJ_E){const a=DJ_N[f],b=DJ_N[t],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+    const x1=a.x+ux*R,y1=a.y+uy*R,x2=b.x-ux*(R+3),y2=b.y-uy*(R+3),mx=(x1+x2)/2,my=(y1+y2)/2;
+    h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#djA)"/><g class="w"><circle cx="${mx}" cy="${my}" r="11"/><text x="${mx}" y="${my}">${w}</text></g>`;}
+  for(const k in DJ_N){const n=DJ_N[k];h+=`<g class="nd ${k==='S'||k==='T'?'st':''}"><circle cx="${n.x}" cy="${n.y}" r="${R}"/><text x="${n.x}" y="${n.y}">${k}</text></g><text class="lb" x="${n.x}" y="${n.y+R+16}">${n.l}</text>`;}
+  return h+'</svg>';
+}
+function openDij(){ goCh('DIJ'); }
+function renderDij(){
+  closeModal(); const P=M.progress, done=!!P.dij, left=P.dijLeft;
+  $('chWhere').textContent='Encuentra el camino más corto';
+  $('chBody').innerHTML=`<h3><span class="id">DIJ</span>La otra sede</h3><div class="sub">Encuentra el camino más corto · ${M.pts.dij} puntos · ${done?'resuelto':left+' '+(left===1?'intento':'intentos')}</div>
+   <p>Cervantes tiene otra sede en Guadalajara y ya tenéis su mapa. Entráis por la <b>Wi-Fi de invitados (S)</b> y queréis llegar a la <b>base de datos de clientes (T)</b>. El número de cada flecha es su ruido.</p>
+   ${djSvg()}
+   <p>Cuidado: ni la ruta con menos saltos ni ir cogiendo siempre la flecha más barata dan el mínimo. Con papel y lápiz, apuntad todas las rutas de S a T y sumad el ruido de cada una.</p>
+   <p class="q">¿Cuál es el ruido mínimo para llegar de S a T?</p>
+   ${done?`<div class="fb ok">Correcto: ${esc(M.dijSol||'')}.</div>`:left<=0?`<div class="fb bad">Sin intentos. La solución: ${esc(M.dijSol||'')}.</div>`:
+   `<form class="answer" id="djForm"><input id="djAns" inputmode="numeric" placeholder="Ruido total" autocomplete="off"><button class="btn red">Comprobar respuesta</button></form><div class="fb" id="djFb"></div>`}`;
+  showChPage(true);
+  const f=$('djForm'); if(!f) return; setTimeout(()=>$('djAns').focus(),50);
+  f.addEventListener('submit',async ev=>{ev.preventDefault(); const v=$('djAns').value.trim(); if(!v) return;
+    try{ const r=await api('dijkstra',{answer:v}); await refresh();
+      if(r.ok||r.left<=0) renderDij(); else { $('djFb').className='fb bad'; $('djFb').textContent=`No es el mínimo. Os ${r.left===1?'queda 1 intento':'quedan '+r.left+' intentos'}`; }
+    }catch(e){ $('djFb').className='fb bad'; $('djFb').textContent=e.message; }});
+}
+
+/* ------------------------------------------------------------------ retos */
+function hintHtml(id){ const t=(M.hintText||{})[id]; return t?'<b>Pista.</b> '+t:''; }
+function lessonHtml(id){ const t=(M.lessons||{})[id]; return t?`<div class="lessonbox"><b>En la vida real.</b> ${t}</div>`:''; }
+/* Cada reto es una vista a pantalla completa con su propia dirección (#/reto/R3): el botón Atrás
+   del navegador vuelve al grafo y se puede abrir un reto en otra pestaña. */
+function showChPage(on){
+  $('chPage').classList.toggle('hidden',!on); $('game').classList.toggle('hidden',on);
+  if(!on){ curCh=null; $('chBody').innerHTML=''; }
+}
+function goCh(id){
+  const h='#/reto/'+id;
+  if(location.hash!==h) history.pushState({ch:id},'',h);
+  routeHash(); window.scrollTo(0,0);
+}
+function backToGraph(){
+  if(history.state&&history.state.ch) history.back();
+  else { history.replaceState(null,'',location.pathname+location.search); routeHash(); }
+}
+function routeHash(){
+  if(!M||curScreen!=='game') return;
+  const m=location.hash.match(/^#\/reto\/([A-Z0-9]+)$/);
+  if(!m){ showChPage(false); return; }
+  if(m[1]==='DIJ'){ if(M.game.phase===2) renderDij(); else backToGraph(); }
+  else renderCh(m[1]);
+}
+window.addEventListener('popstate',routeHash);
+function openCh(id){ goCh(id); }
+function renderCh(id){
+  const c=CH.find(x=>x.id===id);
+  const e=c&&(c.x?(M.extras||[]).find(x=>x.id===id):edgeOf(id));
+  if(!c||!e){ history.replaceState(null,'',location.pathname+location.search); showChPage(false); return; }
+  closeModal(); curCh=c; const done=M.progress.solved[id]; const P=M.pts;
+  $('chWhere').textContent=c.x?'Reto extra':NODES[e.f].l+' → '+NODES[e.t].l;
+  const head=c.x?`<h3><span class="id">${c.id}</span>${c.t}</h3><div class="sub">${c.s}</div>
+   <p class="meta"><b>Reto extra</b> · no es una flecha del grafo · dificultad <span aria-label="dificultad ${e.d} de 3">${'★'.repeat(e.d)}</span> · ${e.pts} puntos</p>`
+   :`<h3><span class="id">${c.id}</span>${c.t}</h3><div class="sub">${c.s}</div>
+   <p class="meta"><b>${NODES[e.f].l} → ${NODES[e.t].l}</b> · ${e.l} · dificultad <span aria-label="dificultad ${e.d} de 3">${'★'.repeat(e.d)}</span> · ${e.pts} puntos</p>`;
+  const locked=c.x?(!done&&!e.open):(!done&&!ownedSet().has(e.f));
+  if(locked){
+    $('chBody').innerHTML=head+(c.x?`<div class="note warn"><b>Reto bloqueado.</b> Para hacerlo tenéis que controlar <b>${NODES[e.req].l}</b>.</div>`
+      :`<div class="note warn"><b>Flecha bloqueada.</b> Para atacarla primero tenéis que controlar <b>${NODES[e.f].l}</b>: explotad antes alguna flecha que llegue hasta ahí.</div>`);
+    showChPage(true); return;
+  }
+  const gl=GL[c.id]?`<div class="gloss"><div class="gt">Palabras nuevas</div>${GL[c.id].map(([t,d])=>`<div><b>${t}:</b> ${d}</div>`).join('')}</div>`:'';
+  $('chBody').innerHTML=head+`${c.body}${gl}
+   <p class="q">${c.q}</p>
+   ${done?`<div class="fb ok">${c.x?'Reto resuelto.':'Flecha explotada: ya controláis '+NODES[e.t].l}</div>${lessonHtml(id)}`:
+   `<form class="answer" id="ansForm"><input id="ans" placeholder="Vuestra respuesta" autocomplete="off"><button class="btn red">Comprobar respuesta</button></form><div class="fb" id="aFb"></div><div id="lessonSlot"></div>
+   <div class="hint" id="hintBox">${M.progress.hints[id]?hintHtml(id):`<button id="hintBtn" class="link">Ver pista (−${P.hint} puntos)</button>`}</div>`}`;
+  showChPage(true);
+  if(id==='R14') setupX1(); if(id==='X4') setupX4(); if(id==='X8') setupX8(); if(id==='R7'&&!done) setupR7(); if(id==='R13') setupX7();
+  const f=$('ansForm'); if(f) f.addEventListener('submit',ev=>{ev.preventDefault();answer();});
+  const hb=$('hintBtn'); if(hb) hb.addEventListener('click',async()=>{try{const r=await api('hint',{ch:id});$('hintBox').innerHTML='<b>Pista.</b> '+r.hint;refresh();}catch(e){$('hintBox').textContent=e.message;}});
+  const a=$('ans'); if(a) setTimeout(()=>a.focus(),50);
+}
+const NMAP={
+ '10.0.2.13':['80/tcp    open      http','631/tcp   open      ipp','9100/tcp  open      jetdirect'],
+ '10.0.2.14':['25/tcp    open      smtp','443/tcp   open      https','993/tcp   open      imaps'],
+ '10.0.2.15':['135/tcp   open      msrpc','445/tcp   open      microsoft-ds','3389/tcp  filtered  ms-wbt-server']};
+function setupR7(){
+  const out=$('r7Out'), inp=$('r7Cmd'); if(!out) return; let busy=false;
+  const add=(t,c)=>{const d=document.createElement('div'); if(c) d.className=c; d.textContent=t||'\u00a0'; out.appendChild(d); out.scrollTop=out.scrollHeight;};
+  add('Terminal de práctica. Escribid: nmap 10.0.2.0/24','dim');
+  $('r7Form').addEventListener('submit',async ev=>{ev.preventDefault(); if(busy) return; const cmd=inp.value.trim(); inp.value=''; if(!cmd) return;
+    add('raul@soporte:~$ '+cmd);
+    const m=cmd.match(/^(?:sudo\s+)?nmap(?:\s+-\S+)*\s+(10\.0\.2\.(?:0\/24|\*|\d{1,3}))\s*$/i);
+    if(!m){ add(/^(sudo\s+)?nmap\b/i.test(cmd)?'Este escaneo de práctica solo funciona en la red 10.0.2.0/24.':'Este terminal de práctica solo entiende nmap.','dim'); return; }
+    const hosts=/\/24|\*/.test(m[1])?Object.keys(NMAP):(NMAP[m[1]]?[m[1]]:[]);
+    busy=true; const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    add('Starting Nmap 7.95 ( https://nmap.org )'); await wait(700);
+    for(const h of hosts){ add(''); add('Nmap scan report for '+h); add('PORT      STATE     SERVICE','dim'); for(const l of NMAP[h]){ await wait(220); add(l);} await wait(400); }
+    add(''); add(`Nmap done: ${/\/24|\*/.test(m[1])?256:1} IP address${/\/24|\*/.test(m[1])?'es':''} (${hosts.length} host${hosts.length===1?'':'s'} up)`,'ok'); busy=false;
+  });
+  setTimeout(()=>inp.focus(),80);
+}
+async function setupX8(){
+  const show=async()=>{ const page=$('x8Page'); if(!page) return;
+    try{ const r=await api('sim',{ch:'X8',id:$('x8Url').value});
+      if(r.admin) page.innerHTML=`<h4>Panel de administración</h4><table class="t"><tr><th>Envío</th><th>Cliente</th><th>Destino</th><th>Estado</th></tr>${r.envios.map(e=>`<tr><td class="mono">${e.id}</td><td>${esc(e.cliente)}</td><td>${esc(e.destino)}</td><td>${esc(e.estado)}</td></tr>`).join('')}</table><p style="margin:var(--s-3) 0 0">Código de verificación del panel: <b class="mono">${esc(r.code)}</b></p>`;
+      else if(r.error) page.innerHTML=`<span class="dim">${esc(r.error)}</span>`;
+      else if(r.notFound) page.innerHTML=`<span class="dim">Envío no encontrado.</span>`;
+      else page.innerHTML=`<h4>Envío ${r.id}</h4><table class="t"><tr><td>Cliente</td><td>${esc(r.cliente)}</td></tr><tr><td>Destino</td><td>${esc(r.destino)}</td></tr><tr><td>Estado</td><td>${esc(r.estado)}</td></tr></table>`;
+    }catch(e){ page.textContent=e.message; } };
+  $('x8Form').addEventListener('submit',ev=>{ev.preventDefault();show();}); show();
+}
+async function setupX1(){
+  const show=async()=>{ const page=$('x1Page'); if(!page) return;
+    try{ const r=await api('sim',{ch:'R14',id:$('x1Id').value});
+      page.innerHTML=r.found?`<div class="dim mono" style="font-size:var(--t-label)">Aviso ${r.id} · De: ${esc(r.de)} · Para: ${esc(r.para)}</div><h4>${esc(r.t)}</h4><p style="margin:0">${esc(r.b)}</p>`:`<span class="dim">Aviso no encontrado.</span>`;
+    }catch(e){ page.textContent=e.message; } };
+  $('x1Form').addEventListener('submit',ev=>{ev.preventDefault();show();}); show();
+}
+async function setupX4(){
+  const cv=$('x4Canvas'); if(!cv) return; const ctx=cv.getContext('2d');
+  let bm; try{ bm=await api('sim',{ch:'X4'}); }catch(e){ return; }
+  const bits=Uint8Array.from(atob(bm.bits),ch=>ch.charCodeAt(0)), S=6, ox=(cv.width-bm.w*S)/2, oy=(cv.height-bm.h*S)/2;
+  const img=ctx.createImageData(cv.width,cv.height);
+  for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){
+    const bx=Math.floor((x-ox)/S), by=Math.floor((y-oy)/S), i=by*bm.w+bx;
+    const on=bx>=0&&by>=0&&bx<bm.w&&by<bm.h&&(bits[i>>3]>>(i&7))&1;
+    const base=14+((x*7+y*13)%3), v=on?base+2:base, k=(y*cv.width+x)*4;
+    img.data[k]=v; img.data[k+1]=v+1; img.data[k+2]=v+2; img.data[k+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  const upd=()=>{cv.style.filter=`brightness(${$('x4B').value}%) contrast(${$('x4C').value}%)`;};
+  $('x4B').addEventListener('input',upd); $('x4C').addEventListener('input',upd);
+}
+function setupX7(){
+  const v=$('x7View'), img=$('x7Img'), z=$('x7Z'); if(!v) return;
+  const zoom=(nz,cx,cy)=>{ // cx,cy: punto de la vista que se queda quieto
+    nz=Math.max(100,Math.min(600,nz)); const old=img.offsetWidth||v.clientWidth;
+    if(cx===undefined){cx=v.clientWidth/2;cy=v.clientHeight/2;}
+    const px=(v.scrollLeft+cx)/old, py=(v.scrollTop+cy)/(img.offsetHeight||1);
+    img.style.width=nz+'%'; z.value=nz;
+    v.scrollLeft=px*img.offsetWidth-cx; v.scrollTop=py*img.offsetHeight-cy; };
+  z.addEventListener('input',()=>zoom(+z.value));
+  v.addEventListener('wheel',ev=>{ev.preventDefault(); const r=v.getBoundingClientRect();
+    zoom(+z.value*(ev.deltaY<0?1.15:1/1.15),ev.clientX-r.left,ev.clientY-r.top);},{passive:false});
+  let d=null;
+  v.addEventListener('pointerdown',ev=>{d={x:ev.clientX,y:ev.clientY,l:v.scrollLeft,t:v.scrollTop};v.setPointerCapture(ev.pointerId);v.classList.add('drag');});
+  v.addEventListener('pointermove',ev=>{if(!d) return; v.scrollLeft=d.l-(ev.clientX-d.x); v.scrollTop=d.t-(ev.clientY-d.y);});
+  const up=()=>{d=null;v.classList.remove('drag');};
+  v.addEventListener('pointerup',up); v.addEventListener('pointercancel',up);
+}
+function closeModal(){ $('overlay').classList.add('hidden'); }
+async function answer(){
+  const c=curCh, v=$('ans').value.trim(); if(!v) return;
+  const btn=$('ansForm').querySelector('button'); btn.disabled=true;
+  try{
+    const r=await api('answer',{ch:c.id,answer:v});
+    if(r.ok){ lastNew=r.newEdges||[];
+      $('aFb').className='fb ok';
+      if(c.x) $('aFb').textContent=`Correcto (+${r.pts} puntos).`;
+      else { const e=edgeOf(c.id); $('aFb').textContent=`Correcto. Flecha explotada (+${r.pts} puntos): ya controláis ${NODES[e.t].l}. Mirad qué flechas nuevas podéis atacar`; }
+      if(r.lesson) $('lessonSlot').innerHTML=`<div class="lessonbox"><b>En la vida real.</b> ${r.lesson}</div>`;
+      setTimeout(()=>{lastNew=[];},4000);
+      await refresh(); return; }
+    $('aFb').className='fb bad';
+    $('aFb').textContent=(r.near||'No es correcto. Revisad bien la información.')+(r.waitMs>=5000?` Antes del próximo intento tendréis que esperar ${Math.round(r.waitMs/1000)} s.`:'');
+  }catch(e){ $('aFb').className='fb bad'; $('aFb').textContent=e.message; }
+  btn.disabled=false;
+}
+
+function phaseIntro(ph){
+  const html={
+   1:`<h3><span class="id">fase 1</span>Contar saltos</h3><div class="sub">La ruta más corta</div><p>Tenéis el mapa completo. La fase tiene dos partes:</p>
+     <p><b>1. Pensar.</b> Encontrad la ruta con <b>menos saltos</b> desde Juan hasta Domain Admins. Marcadla en el grafo y, en <b>Ruta</b>, pulsad «Es la más corta». No hace falta haberla explotado.</p>
+     <p><b>2. Atacar.</b> Explotad una ruta completa: haced clic en cada flecha y resolved su reto. Solo podéis atacar una flecha si ya controláis el nodo del que sale. Las estrellas indican la dificultad y la ruta más corta no es la más fácil: <b>vosotros decidís</b> cuál atacar. Después declaradla en <b>Ruta</b>.</p>`,
+   2:`<h3><span class="id">fase 2</span>Sigilo</h3><div class="sub">La ruta que menos se nota</div>
+     <p>En la fase 1 ya elegisteis entre <b>pocos saltos</b> y <b>retos fáciles</b>: sin saberlo, le estabais dando un <b>peso</b> a cada flecha.</p>
+     <p>Ahora el peso de cada flecha es un número: el <b>ruido</b> que hace ese paso. Cambiar la contraseña de una administradora (9) hace saltar todas las alarmas; leer un fichero olvidado (1) no lo nota nadie.</p>
+     <p>Para encontrarla, sumad el ruido de cada ruta hasta Domain Admins y quedaos con la menor. La de menos saltos no tiene por qué ser la más silenciosa.</p>
+     <p>Si la ruta más silenciosa pasa por flechas que aún no habéis explotado, os toca resolver sus retos. En <b>Ruta</b> tenéis además el reto <b>Encuentra el camino más corto</b> (+150) sobre otro grafo.</p>`,
+   3:`<h3><span class="id">fase 3</span>Cambio de bando</h3><div class="sub">Defensores que piensan en grafos</div>
+     <p>Ya conocéis todos los caminos que existen. Elegid <b>solo 2 flechas</b> para eliminar de forma que <b>no quede ningún camino</b> desde Juan hasta Domain Admins.</p>
+     <p>Pista: buscad el punto por el que pasan muchos caminos a la vez.</p>
+     <p>En la pestaña <b>Retos</b> tenéis además tres <b>retos de defensa</b> que suman puntos.</p>`,
+   4:`<h3>Fin de la partida</h3><p>Se acabó el tiempo. En la pestaña <b>Ruta</b> tenéis vuestra puntuación y un repaso de las tres ideas de grafos que habéis usado; pulsad cada una para verla en el grafo.</p>`}[ph];
+  if(!html) return;
+  closeModal(); if(ph>=3) showTab('ruta'); else showTab('retos');
+  $('mBody').innerHTML=html+'<div style="margin-top:32px"><button class="btn red" id="goBtn">Empezar la fase</button></div>';
+  $('overlay').classList.remove('hidden'); $('goBtn').addEventListener('click',closeModal);
+}
+
+/* ------------------------------------------------------------------ arranque */
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+$('mClose').addEventListener('click',closeModal);
+$('chBack').addEventListener('click',backToGraph);
+$('overlay').addEventListener('click',e=>{if(e.target.id==='overlay')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+$('loginForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); $('lFb').textContent='';
+  try{ const r=await api('login',{username:$('lUser').value,password:$('lPass').value}); token=r.token; try{localStorage.setItem(TK,token);}catch(e){} startPolling(); }
+  catch(e){ $('lFb').textContent=e.message; }
+});
+$('nameForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); $('nFb').textContent='';
+  try{ await api('name',{name:$('nName').value}); await refresh(); }catch(e){ $('nFb').textContent=e.message; }
+});
+if(token){ showScreen('waiting'); startPolling(); } else showScreen('login');
+
+</script>
+</body>
+</html>

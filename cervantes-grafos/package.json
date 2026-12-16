@@ -1,0 +1,14 @@
+{
+  "name": "cervantes-grafos",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 execute cervantes-grafos --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute cervantes-grafos --remote --file=schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "wrangler": "^4.164.0"
+  },
+  "private": true
+}
